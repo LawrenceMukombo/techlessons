@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="DigiSpark Logo">
+  <defs>
+    <linearGradient id="ds-bg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0d9488" />
+      <stop offset="52%" stop-color="#0f766e" />
+      <stop offset="100%" stop-color="#1e1b4b" />
+    </linearGradient>
+    <radialGradient id="ds-glow" cx="64" cy="54" r="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.42" />
+      <stop offset="65%" stop-color="#38bdf8" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#1e1b4b" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="ds-spark" x1="40" y1="22" x2="90" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="48%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
+    <linearGradient id="ds-ring" x1="22" y1="22" x2="106" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#99f6e4" />
+      <stop offset="55%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#818cf8" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded Squircle Base -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#ds-bg)" />
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#ds-glow)" />
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2" />
+
+  <!-- Subtle Digital Circuit Orbital Arc -->
+  <path
+    d="M34 32 h26 c22 0 38 14 38 32 s-16 32 -38 32 H34 a6 6 0 0 1 -6 -6 V38 a6 6 0 0 1 6 -6 z"
+    fill="none"
+    stroke="url(#ds-ring)"
+    stroke-width="6.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    opacity="0.92"
+  />
+
+  <!-- Circuit Nodes on the D-Prism -->
+  <circle cx="30" cy="36" r="4.5" fill="#99f6e4" />
+  <circle cx="30" cy="92" r="4.5" fill="#7dd3fc" />
+  <circle cx="96" cy="64" r="5" fill="#fde047" />
+
+  <!-- Central High-Energy 4-Point Digital Spark + Bolt Core -->
+  <path
+    d="M64 20
+       C66 44 74 54 96 64
+       C74 74 66 84 64 108
+       C62 84 54 74 32 64
+       C54 54 62 44 64 20 Z"
+    fill="url(#ds-spark)"
+  />
+  <!-- Crisp Inner Diamond Highlight -->
+  <path
+    d="M64 44 L73 64 L64 84 L55 64 Z"
+    fill="#ffffff"
+    opacity="0.92"
+  />
+
+  <!-- Secondary Accent Micro-Sparks -->
+  <path d="M96 26 L98.5 32 L104.5 34.5 L98.5 37 L96 43 L93.5 37 L87.5 34.5 L93.5 32 Z" fill="#fef08a" opacity="0.95" />
+  <circle cx="88" cy="96" r="3" fill="#5eead4" opacity="0.9" />
+</svg>

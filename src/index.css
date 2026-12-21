@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    font-size: 16px;
+    scroll-behavior: smooth;
+    transition: font-size 120ms ease;
+  }
+
+  *:focus-visible {
+    outline: 3px solid #0f766e;
+    outline-offset: 2px;
+  }
+}
+
+/* Full WCAG 2.2 AA High-Contrast Mode */
+.high-contrast,
+.high-contrast body {
+  background-color: #000000 !important;
+  color: #ffffff !important;
+}
+
+/* Sleek Low-Glare Dark Mode */
+.dark-theme,
+.dark-theme body {
+  background-color: #0b1120 !important;
+  color: #e2e8f0 !important;
+}
+
+.dark-theme .bg-slate-50 {
+  background-color: #0f172a !important;
+}
+
+.dark-theme .bg-white,
+.dark-theme .hc-surface {
+  background-color: #131c31 !important;
+  color: #e2e8f0 !important;
+  border-color: #293548 !important;
+}
+
+.dark-theme .bg-slate-100 {
+  background-color: #1e293b !important;
+}
+
+.dark-theme .text-slate-900,
+.dark-theme .text-slate-800 {
+  color: #f1f5f9 !important;
+}
+
+.dark-theme .text-slate-700,
+.dark-theme .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+.dark-theme .text-slate-500 {
+  color: #94a3b8 !important;
+}
+
+.dark-theme .border-slate-200,
+.dark-theme .border-slate-300 {
+  border-color: #334155 !important;
+}
+
+.dark-theme input,
+.dark-theme select,
+.dark-theme textarea {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}
+
+.high-contrast .hc-surface {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
+  border-color: #facc15 !important;
+}
+
+.high-contrast input,
+.high-contrast select,
+.high-contrast textarea {
+  background-color: #000000 !important;
+  color: #ffffff !important;
+  border-color: #facc15 !important;
+}
+
+.high-contrast .text-slate-500,
+.high-contrast .text-slate-600,
+.high-contrast .text-slate-700,
+.high-contrast .text-slate-800,
+.high-contrast .text-slate-900 {
+  color: #f8fafc !important;
+}
+
+.high-contrast .bg-slate-50,
+.high-contrast .bg-slate-100,
+.high-contrast .bg-teal-50,
+.high-contrast .bg-amber-50,
+.high-contrast .bg-indigo-50,
+.high-contrast .bg-emerald-50 {
+  background-color: #1e293b !important;
+  color: #ffffff !important;
+}
+
+.simple-reading main {
+  max-width: 46rem;
+  margin-left: auto;
+  margin-right: auto;
+  line-height: 1.85;
+  letter-spacing: 0.015em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}
