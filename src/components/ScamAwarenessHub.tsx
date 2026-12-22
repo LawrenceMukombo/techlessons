@@ -15,13 +15,17 @@ import {
   Plus,
   X,
   EyeOff,
+  Gamepad2,
+  BookOpen,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import type { ScamCategoryId, ScamStoryRecord, UserProfile } from '../../shared/types';
+import { ScamBusterGames } from './ScamBusterGames';
 
 interface Props {
   user: UserProfile | null;
   isGuest: boolean;
+  onEarnBonusXp?: (xp: number, reason: string) => void;
 }
 
 interface CategoryMeta {
@@ -51,7 +55,8 @@ interface SpeechRecLike {
   stop: () => void;
 }
 
-export const ScamAwarenessHub: React.FC<Props> = ({ user, isGuest }) => {
+export const ScamAwarenessHub: React.FC<Props> = ({ user, isGuest, onEarnBonusXp }) => {
+  const [viewMode, setViewMode] = useState<'stories' | 'games'>('stories');
   const [stories, setStories] = useState<ScamStoryRecord[]>([]);
   const [categories, setCategories] = useState<CategoryMeta[]>([]);
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
@@ -305,23 +310,89 @@ export const ScamAwarenessHub: React.FC<Props> = ({ user, isGuest }) => {
             <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold backdrop-blur">
               <ShieldAlert className="h-4 w-4 text-amber-300" /> Community Scam Shield • {totalPublished} Real-World Stories
             </div>
-            <h1 className="text-2xl font-extrabold tracking-tight">How I Was Scammed — Learn &amp; Protect Each Other</h1>
+            <h1 className="text-2xl font-extrabold tracking-tight">How I Was Scammed — Bust Scams, Break the Silence</h1>
             <p className="text-xs leading-relaxed text-white/90">
-              Scammers rely on silence and embarrassment. Share your experience anonymously or with your name—by typing or recording a voice note—so others spot the red flags before it happens to them.
+              Never feel ashamed or embarrassed if a scammer tricked you—they use professional manipulation tactics on people of all ages.
+              Every story you share (anonymously or with your name, typed or via voice note) helps someone else dodge the trap. Play our Scam Buster games to train your instincts!
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode('games');
+                setShowComposer(false);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-extrabold shadow transition ${
+                viewMode === 'games' ? 'bg-amber-300 text-slate-950' : 'bg-white/15 text-white hover:bg-white/25'
+              }`}
+            >
+              <Gamepad2 className="h-4 w-4" /> Play Scam Buster Games
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode('stories');
+                setShowComposer((s) => !s);
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-extrabold text-rose-800 shadow hover:bg-amber-50"
+            >
+              {showComposer ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+              {showComposer ? 'Close Form' : 'Share Your Experience'}
+            </button>
+          </div>
+        </div>
+
+        {/* Sub-tab bar */}
+        <div className="mt-4 flex flex-wrap gap-2 border-t border-white/20 pt-3">
           <button
             type="button"
-            onClick={() => setShowComposer((s) => !s)}
-            className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-extrabold text-rose-800 shadow hover:bg-amber-50"
+            onClick={() => setViewMode('stories')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+              viewMode === 'stories' ? 'bg-white text-teal-900' : 'bg-white/10 text-white hover:bg-white/20'
+            }`}
           >
-            {showComposer ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-            {showComposer ? 'Close Form' : 'Share Your Experience'}
+            <BookOpen className="h-3.5 w-3.5" /> Survivor Stories &amp; Warnings ({totalPublished})
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('games')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+              viewMode === 'games' ? 'bg-white text-indigo-900' : 'bg-white/10 text-white hover:bg-white/20'
+            }`}
+          >
+            <Gamepad2 className="h-3.5 w-3.5" /> Scam Buster Games &amp; Anti-Stigma Pledge
           </button>
         </div>
       </section>
 
       {toast && <div className="rounded-xl bg-teal-50 px-4 py-2.5 text-xs font-bold text-teal-900">{toast}</div>}
+
+      {viewMode === 'games' && (
+        <ScamBusterGames
+          onEarnBonusXp={onEarnBonusXp}
+          onJumpToShare={() => {
+            setViewMode('stories');
+            setShowComposer(true);
+          }}
+        />
+      )}
+
+      {viewMode === 'stories' && (
+        <div className="space-y-6">
+          {/* Anti-Stigma Encouragement Strip */}
+          <div className="hc-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-950">
+            <div>
+              <strong>Zero Stigma. Zero Embarrassment.</strong> Getting targeted by a scammer is never something to hide—speaking up turns a painful experience into a shield for your whole community.
+            </div>
+            <button
+              type="button"
+              onClick={() => setViewMode('games')}
+              className="shrink-0 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-teal-800"
+            >
+              Train in Scam Buster Games →
+            </button>
+          </div>
 
       {/* Share Your Experience Composer (Typed OR Voice Note -> Transcribe & Translate) */}
       {showComposer && (
@@ -739,6 +810,8 @@ export const ScamAwarenessHub: React.FC<Props> = ({ user, isGuest }) => {
           );
         })}
       </div>
+        </div>
+      )}
     </div>
   );
 };

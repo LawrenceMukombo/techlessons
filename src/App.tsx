@@ -1024,7 +1024,26 @@ export default function App() {
               </Suspense>
             ) : mode === 'scams' ? (
               <Suspense fallback={<div className="p-8 text-center text-sm text-slate-500">Loading Scam Awareness Hub...</div>}>
-                <ScamAwarenessHub user={user} isGuest={isGuest} />
+                <ScamAwarenessHub
+                  user={user}
+                  isGuest={isGuest}
+                  onEarnBonusXp={async (xp, reason) => {
+                    setArcadeBonusXp((prev) => prev + xp);
+                    setCelebration({ title: 'Scam Busted!', subtitle: reason, xp });
+                    if (user && !isGuest && isOnline) {
+                      try {
+                        const res = await apiRequest<{ arcadeXp: number; currentStreak: number }>('/api/gamification/arcade-xp', {
+                          method: 'POST',
+                          body: JSON.stringify({ xp, reason }),
+                        });
+                        setArcadeBonusXp(res.data.arcadeXp);
+                        setPersistedStreak(res.data.currentStreak);
+                      } catch {
+                        // keep optimistic XP
+                      }
+                    }
+                  }}
+                />
               </Suspense>
             ) : mode === 'live' ? (
               <Suspense fallback={<div className="p-8 text-center text-sm text-slate-500">Loading Live Classroom...</div>}>
