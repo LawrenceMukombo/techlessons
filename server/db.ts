@@ -410,8 +410,22 @@ export function initSchema(db: DatabaseSync): void {
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS scam_custom_games (
+      id TEXT PRIMARY KEY,
+      game_type TEXT NOT NULL CHECK (game_type IN ('rapid_scenario', 'chat_roleplay', 'red_flag_detective')),
+      title TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'mobile_money',
+      xp_reward INTEGER NOT NULL DEFAULT 30,
+      payload_json TEXT NOT NULL,
+      created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+      status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('published', 'archived')),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_scam_stories_cat ON scam_stories(category, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_scam_comments_story ON scam_story_comments(story_id, created_at ASC);
+    CREATE INDEX IF NOT EXISTS idx_scam_games_status ON scam_custom_games(status, created_at DESC);
 
     CREATE INDEX IF NOT EXISTS idx_lessons_module ON lessons(module_id, sort_order);
     CREATE INDEX IF NOT EXISTS idx_lesson_versions_lesson ON lesson_versions(lesson_id, created_at);

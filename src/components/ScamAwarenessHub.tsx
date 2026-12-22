@@ -370,6 +370,7 @@ export const ScamAwarenessHub: React.FC<Props> = ({ user, isGuest, onEarnBonusXp
 
       {viewMode === 'games' && (
         <ScamBusterGames
+          isAdmin={Boolean(!isGuest && user?.role === 'admin')}
           onEarnBonusXp={onEarnBonusXp}
           onJumpToShare={() => {
             setViewMode('stories');

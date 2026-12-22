@@ -802,4 +802,59 @@ test('How I Was Scammed hub: 18 seeded categorized scams, anonymous/named postin
   });
   assert.equal(tr.status, 200);
   assert.ok(String(tr.body.data.translatedText).toLowerCase().includes('money'));
+
+  // 6. Admin-only custom scam awareness games CRUD + RBAC
+  const teacherLogin = await req('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'teacher', password: 'TeacherPassword123!' }),
+  });
+  const blockedTeacher = await req('/api/scams/games', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${teacherLogin.body.data.token}` },
+    body: JSON.stringify({
+      gameType: 'rapid_scenario',
+      title: 'Unauthorized Game',
+      payload: { message: 'test', isScam: true, explanation: 'test' },
+    }),
+  });
+  assert.equal(blockedTeacher.status, 403);
+
+  const adminLogin = await req('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'admin', password: 'AdminPassword123!' }),
+  });
+  const adminToken = adminLogin.body.data.token;
+
+  const createdGame = await req('/api/scams/games', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({
+      gameType: 'rapid_scenario',
+      title: 'Fake Loan Approval Fee SMS',
+      category: 'mobile_money',
+      xpReward: 40,
+      payload: {
+        channel: 'SMS',
+        sender: '+26097XXXX',
+        message: 'Your ZMW 20,000 loan is approved! Send ZMW 300 processing fee first.',
+        isScam: true,
+        tactic: 'Advance-Fee Trap',
+        explanation: 'Legitimate lenders never demand upfront mobile money fees to release a loan.',
+      },
+    }),
+  });
+  assert.equal(createdGame.status, 201);
+  const gameId = createdGame.body.data.id;
+
+  const gamesList = await req('/api/scams/games');
+  assert.equal(gamesList.status, 200);
+  assert.ok(gamesList.body.data.games.some((g: { id: string }) => g.id === gameId));
+
+  const archived = await req(`/api/scams/games/${gameId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  assert.equal(archived.status, 200);
 });

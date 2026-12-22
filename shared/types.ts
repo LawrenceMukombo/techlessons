@@ -470,5 +470,20 @@ export interface ScamStoryRecord {
   commentLimit: number;
 }
 
+export type ScamCustomGameType = 'rapid_scenario' | 'chat_roleplay' | 'red_flag_detective';
+
+export interface ScamCustomGameRecord {
+  id: string;
+  gameType: ScamCustomGameType;
+  title: string;
+  category: ScamCategoryId;
+  xpReward: number;
+  payload: Record<string, unknown>;
+  createdBy: string | null;
+  status: 'published' | 'archived';
+  createdAt: string;
+  updatedAt: string;
+}
+
 export const MASTERY_THRESHOLD_PERCENT = 80;
 export const CONSENT_NOTICE_VERSION = 'zm-pilot-notice-v1.0';

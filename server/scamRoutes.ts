@@ -2,7 +2,15 @@ import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
-import type { ScamCategoryId, ScamCommentRecord, ScamStoryRecord, UserProfile, UserRole } from '../shared/types.js';
+import type {
+  ScamCategoryId,
+  ScamCommentRecord,
+  ScamCustomGameRecord,
+  ScamCustomGameType,
+  ScamStoryRecord,
+  UserProfile,
+  UserRole,
+} from '../shared/types.js';
 import { logAudit } from './helpers.js';
 import { SCAM_CATEGORIES } from './seedScams.js';
 
@@ -351,6 +359,88 @@ export function createScamRouter({ db, requireAuth, requireRole }: ScamRouterDep
       db.prepare('UPDATE scam_stories SET status = ? WHERE id = ?').run(parsed.data.status, id);
       logAudit(db, req.user!, 'SCAM_STORY_MODERATED', 'scam_story', id, `Status -> ${parsed.data.status}`);
       return ok(res, { id, status: parsed.data.status }, 'Moderation status updated.');
+    }
+  );
+
+  // =========================================================================
+  // ADMIN CUSTOM SCAM AWARENESS GAMES (CREATE, LIST, SOFT-ARCHIVE)
+  // =========================================================================
+  router.get('/api/scams/games', (_req, res) => {
+    const rows = db
+      .prepare("SELECT * FROM scam_custom_games WHERE status = 'published' ORDER BY created_at DESC")
+      .all() as Array<Record<string, unknown>>;
+    const games: ScamCustomGameRecord[] = rows.map((r) => ({
+      id: String(r.id),
+      gameType: String(r.game_type) as ScamCustomGameType,
+      title: String(r.title),
+      category: String(r.category) as ScamCategoryId,
+      xpReward: Number(r.xp_reward || 30),
+      payload: JSON.parse(String(r.payload_json || '{}')),
+      createdBy: r.created_by ? String(r.created_by) : null,
+      status: String(r.status) === 'archived' ? 'archived' : 'published',
+      createdAt: String(r.created_at),
+      updatedAt: String(r.updated_at),
+    }));
+    return ok(res, { games });
+  });
+
+  router.post(
+    '/api/scams/games',
+    requireAuth,
+    requireRole(['admin']),
+    (req: ScamAuthedRequest, res) => {
+      const parsed = z
+        .object({
+          gameType: z.enum(['rapid_scenario', 'chat_roleplay', 'red_flag_detective']),
+          title: z.string().trim().min(3).max(160),
+          category: z.enum(VALID_CATEGORIES).default('mobile_money'),
+          xpReward: z.number().int().min(10).max(150).default(30),
+          payload: z.record(z.unknown()),
+        })
+        .safeParse(req.body);
+      if (!parsed.success) {
+        return fail(res, 400, 'Please fill in all required game fields.', 'VALIDATION_ERROR');
+      }
+
+      const id = `scam-game-${crypto.randomUUID().slice(0, 12)}`;
+      const now = new Date().toISOString();
+      db.prepare(
+        `INSERT INTO scam_custom_games (id, game_type, title, category, xp_reward, payload_json, created_by, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'published', ?, ?)`
+      ).run(
+        id,
+        parsed.data.gameType,
+        parsed.data.title,
+        parsed.data.category,
+        parsed.data.xpReward,
+        JSON.stringify(parsed.data.payload),
+        req.user!.id,
+        now,
+        now
+      );
+
+      logAudit(db, req.user!, 'SCAM_GAME_CREATED', 'scam_custom_game', id, `${parsed.data.gameType}: ${parsed.data.title}`);
+      return ok(res, { id, title: parsed.data.title, gameType: parsed.data.gameType }, 'New scam awareness game published!', 201);
+    }
+  );
+
+  router.delete(
+    '/api/scams/games/:id',
+    requireAuth,
+    requireRole(['admin']),
+    (req: ScamAuthedRequest, res) => {
+      const id = paramStr(req.params.id);
+      const exists = db.prepare('SELECT id, title FROM scam_custom_games WHERE id = ?').get(id) as
+        | { id: string; title: string }
+        | undefined;
+      if (!exists) return fail(res, 404, 'Custom scam game not found.', 'NOT_FOUND');
+
+      db.prepare("UPDATE scam_custom_games SET status = 'archived', updated_at = ? WHERE id = ?").run(
+        new Date().toISOString(),
+        id
+      );
+      logAudit(db, req.user!, 'SCAM_GAME_ARCHIVED', 'scam_custom_game', id, exists.title);
+      return ok(res, { id, status: 'archived' }, 'Custom scam game archived.');
     }
   );
 

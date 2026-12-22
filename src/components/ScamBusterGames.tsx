@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -11,9 +11,15 @@ import {
   Sparkles,
   CheckCircle2,
   XCircle,
+  Plus,
+  Archive,
+  X,
 } from 'lucide-react';
+import { apiRequest } from '../lib/api';
+import type { ScamCategoryId, ScamCustomGameRecord, ScamCustomGameType } from '../../shared/types';
 
 interface Props {
+  isAdmin?: boolean;
   onEarnBonusXp?: (xp: number, reason: string) => void;
   onJumpToShare?: () => void;
 }
@@ -219,10 +225,207 @@ function getRank(xp: number): { title: string; nextAt: number } {
   return { title: 'Scam Spotter', nextAt: 50 };
 }
 
-export const ScamBusterGames: React.FC<Props> = ({ onEarnBonusXp, onJumpToShare }) => {
+export const ScamBusterGames: React.FC<Props> = ({ isAdmin = false, onEarnBonusXp, onJumpToShare }) => {
   const [activeGame, setActiveGame] = useState<'rapid' | 'chat' | 'detective'>('rapid');
   const [scamXp, setScamXp] = useState(0);
   const [pledgeTaken, setPledgeTaken] = useState(false);
+
+  // Admin custom games state
+  const [customGames, setCustomGames] = useState<ScamCustomGameRecord[]>([]);
+  const [showAdminBuilder, setShowAdminBuilder] = useState(false);
+  const [adminMsg, setAdminMsg] = useState('');
+  const [newGameType, setNewGameType] = useState<ScamCustomGameType>('rapid_scenario');
+  const [newTitle, setNewTitle] = useState('');
+  const [newCategory, setNewCategory] = useState<ScamCategoryId>('mobile_money');
+  const [newXp, setNewXp] = useState(30);
+
+  // Rapid scenario builder fields
+  const [rChannel, setRChannel] = useState('WhatsApp');
+  const [rSender, setRSender] = useState('Unknown Number');
+  const [rMessage, setRMessage] = useState('');
+  const [rIsScam, setRIsScam] = useState(true);
+  const [rTactic, setRTactic] = useState('Urgency & Impersonation');
+  const [rExplanation, setRExplanation] = useState('');
+
+  // Chat roleplay builder fields
+  const [cScammerName, setCScammerName] = useState('');
+  const [cScammerMsg, setCScammerMsg] = useState('');
+  const [cBestReply, setCBestReply] = useState('');
+  const [cBestOutcome, setCBestOutcome] = useState('SCAMMER BUSTED! Smart verification kept your account safe.');
+  const [cTrapReply1, setCTrapReply1] = useState('');
+  const [cTrapOutcome1, setCTrapOutcome1] = useState('Careful! That gives the scammer exactly what they want.');
+  const [cTrapReply2, setCTrapReply2] = useState('');
+  const [cTrapOutcome2, setCTrapOutcome2] = useState('Still risky! Always verify through an official channel first.');
+
+  // Red-Flag Detective builder fields
+  const [dNormalText, setDNormalText] = useState('Message: Important update regarding your account. ');
+  const [dFlag1, setDFlag1] = useState('');
+  const [dHint1, setDHint1] = useState('');
+  const [dFlag2, setDFlag2] = useState('');
+  const [dHint2, setDHint2] = useState('');
+
+  const loadCustomGames = async () => {
+    try {
+      const res = await apiRequest<{ games: ScamCustomGameRecord[] }>('/api/scams/games');
+      setCustomGames(res.data.games);
+    } catch {
+      // ignore offline
+    }
+  };
+
+  useEffect(() => {
+    loadCustomGames();
+  }, []);
+
+  const allRapidScenarios = useMemo<RapidScenario[]>(() => {
+    const extras: RapidScenario[] = customGames
+      .filter((g) => g.gameType === 'rapid_scenario')
+      .map((g) => ({
+        id: g.id,
+        channel: String(g.payload.channel || 'Message'),
+        sender: String(g.payload.sender || 'Unknown'),
+        message: String(g.payload.message || g.title),
+        isScam: g.payload.isScam !== false,
+        tactic: String(g.payload.tactic || 'Custom Admin Challenge'),
+        explanation: String(g.payload.explanation || 'Always verify before acting!'),
+      }));
+    return [...extras, ...RAPID_SCENARIOS];
+  }, [customGames]);
+
+  const allChatChallenges = useMemo<ChatChallenge[]>(() => {
+    const extras: ChatChallenge[] = customGames
+      .filter((g) => g.gameType === 'chat_roleplay')
+      .map((g) => ({
+        id: g.id,
+        scammerName: String(g.payload.scammerName || g.title),
+        scammerMsg: String(g.payload.scammerMsg || ''),
+        options: Array.isArray(g.payload.options)
+          ? (g.payload.options as Array<{ label: string; isBest: boolean; outcome: string }>)
+          : [],
+      }))
+      .filter((c) => c.scammerMsg && c.options.length >= 2);
+    return [...extras, ...CHAT_CHALLENGES];
+  }, [customGames]);
+
+  const allDetectiveCases = useMemo<DetectiveCase[]>(() => {
+    const extras: DetectiveCase[] = customGames
+      .filter((g) => g.gameType === 'red_flag_detective')
+      .map((g) => ({
+        id: g.id,
+        title: g.title,
+        segments: Array.isArray(g.payload.segments)
+          ? (g.payload.segments as Array<{ id: string; text: string; isRedFlag: boolean; hint: string }>)
+          : [],
+      }))
+      .filter((d) => d.segments.some((s) => s.isRedFlag));
+    return [...extras, ...DETECTIVE_CASES];
+  }, [customGames]);
+
+  const handleCreateAdminGame = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdminMsg('');
+    if (!newTitle.trim()) {
+      setAdminMsg('Please enter a title for the new scam awareness game.');
+      return;
+    }
+
+    let payload: Record<string, unknown> = {};
+    if (newGameType === 'rapid_scenario') {
+      if (!rMessage.trim() || !rExplanation.trim()) {
+        setAdminMsg('Please provide the scenario message and explanation.');
+        return;
+      }
+      payload = {
+        channel: rChannel,
+        sender: rSender,
+        message: rMessage.trim(),
+        isScam: rIsScam,
+        tactic: rTactic.trim(),
+        explanation: rExplanation.trim(),
+      };
+    } else if (newGameType === 'chat_roleplay') {
+      if (!cScammerMsg.trim() || !cBestReply.trim() || !cTrapReply1.trim()) {
+        setAdminMsg('Please enter the scammer message, the best Scam-Buster reply, and at least one trap option.');
+        return;
+      }
+      const options = [
+        { label: cTrapReply1.trim(), isBest: false, outcome: cTrapOutcome1.trim() },
+        { label: cBestReply.trim(), isBest: true, outcome: cBestOutcome.trim() },
+      ];
+      if (cTrapReply2.trim()) {
+        options.push({ label: cTrapReply2.trim(), isBest: false, outcome: cTrapOutcome2.trim() });
+      }
+      payload = {
+        scammerName: cScammerName.trim() || newTitle.trim(),
+        scammerMsg: cScammerMsg.trim(),
+        options,
+      };
+    } else {
+      if (!dFlag1.trim() || !dHint1.trim()) {
+        setAdminMsg('Please enter at least one red-flag phrase and its explanation hint.');
+        return;
+      }
+      const segments = [
+        { id: 'seg-norm', text: dNormalText.trim() || 'Message: ', isRedFlag: false, hint: 'Normal context text.' },
+        { id: 'seg-f1', text: dFlag1.trim(), isRedFlag: true, hint: dHint1.trim() },
+      ];
+      if (dFlag2.trim()) {
+        segments.push({
+          id: 'seg-f2',
+          text: dFlag2.trim(),
+          isRedFlag: true,
+          hint: dHint2.trim() || 'Suspicious scam red flag!',
+        });
+      }
+      payload = { segments };
+    }
+
+    try {
+      await apiRequest('/api/scams/games', {
+        method: 'POST',
+        body: JSON.stringify({
+          gameType: newGameType,
+          title: newTitle.trim(),
+          category: newCategory,
+          xpReward: newXp,
+          payload,
+        }),
+      });
+      setNewTitle('');
+      setRMessage('');
+      setRExplanation('');
+      setCScammerName('');
+      setCScammerMsg('');
+      setCBestReply('');
+      setCTrapReply1('');
+      setCTrapReply2('');
+      setDFlag1('');
+      setDHint1('');
+      setDFlag2('');
+      setDHint2('');
+      setShowAdminBuilder(false);
+      setAdminMsg('New scam awareness game published! It is now live in the arena below.');
+      await loadCustomGames();
+      setRapidIdx(0);
+      setChatIdx(0);
+      setCaseIdx(0);
+    } catch (err) {
+      setAdminMsg(err instanceof Error ? err.message : 'Unable to save custom game.');
+    }
+  };
+
+  const handleArchiveCustomGame = async (id: string) => {
+    try {
+      await apiRequest(`/api/scams/games/${id}`, { method: 'DELETE' });
+      setAdminMsg('Custom game archived.');
+      await loadCustomGames();
+      setRapidIdx(0);
+      setChatIdx(0);
+      setCaseIdx(0);
+    } catch (err) {
+      setAdminMsg(err instanceof Error ? err.message : 'Unable to archive game.');
+    }
+  };
 
   // Game 1: Rapid-Fire Spot the Scam
   const [rapidIdx, setRapidIdx] = useState(0);
@@ -252,9 +455,9 @@ export const ScamBusterGames: React.FC<Props> = ({ onEarnBonusXp, onJumpToShare 
   };
 
   // Game 1 handlers
-  const currentRapid = RAPID_SCENARIOS[rapidIdx];
+  const currentRapid = allRapidScenarios[rapidIdx] || allRapidScenarios[0];
   const answerRapid = (guessedScam: boolean) => {
-    if (rapidFeedback || rapidDone) return;
+    if (rapidFeedback || rapidDone || !currentRapid) return;
     const isRight = guessedScam === currentRapid.isScam;
     if (isRight) {
       setRapidCorrect((c) => c + 1);
@@ -268,7 +471,7 @@ export const ScamBusterGames: React.FC<Props> = ({ onEarnBonusXp, onJumpToShare 
 
   const nextRapid = () => {
     setRapidFeedback(null);
-    if (rapidIdx + 1 < RAPID_SCENARIOS.length) {
+    if (rapidIdx + 1 < allRapidScenarios.length) {
       setRapidIdx(rapidIdx + 1);
     } else {
       setRapidDone(true);
@@ -285,7 +488,7 @@ export const ScamBusterGames: React.FC<Props> = ({ onEarnBonusXp, onJumpToShare 
   };
 
   // Game 2 handlers
-  const currentChat = CHAT_CHALLENGES[chatIdx];
+  const currentChat = allChatChallenges[chatIdx] || allChatChallenges[0];
   const pickChatReply = (opt: { isBest: boolean; outcome: string }) => {
     setChatOutcome({ busted: opt.isBest, text: opt.outcome });
     if (opt.isBest) {
@@ -294,7 +497,7 @@ export const ScamBusterGames: React.FC<Props> = ({ onEarnBonusXp, onJumpToShare 
   };
 
   // Game 3 handlers
-  const currentCase = DETECTIVE_CASES[caseIdx];
+  const currentCase = allDetectiveCases[caseIdx] || allDetectiveCases[0];
   const totalFlagsInCase = currentCase.segments.filter((s) => s.isRedFlag).length;
   const foundCountInCase = currentCase.segments.filter((s) => s.isRedFlag && foundFlags[s.id]).length;
   const tapSegment = (seg: { id: string; isRedFlag: boolean; hint: string }) => {
@@ -381,9 +584,9 @@ export const ScamBusterGames: React.FC<Props> = ({ onEarnBonusXp, onJumpToShare 
           </div>
           <div className="flex flex-wrap gap-1.5">
             {[
-              { id: 'rapid', label: '1. Spot the Scam!', icon: <ShieldAlert className="h-3.5 w-3.5" /> },
-              { id: 'chat', label: '2. Beat the Scammer Chat', icon: <MessageSquareWarning className="h-3.5 w-3.5" /> },
-              { id: 'detective', label: '3. Red-Flag Detective', icon: <SearchCheck className="h-3.5 w-3.5" /> },
+              { id: 'rapid', label: `1. Spot the Scam! (${allRapidScenarios.length})`, icon: <ShieldAlert className="h-3.5 w-3.5" /> },
+              { id: 'chat', label: `2. Beat the Scammer (${allChatChallenges.length})`, icon: <MessageSquareWarning className="h-3.5 w-3.5" /> },
+              { id: 'detective', label: `3. Red-Flag Detective (${allDetectiveCases.length})`, icon: <SearchCheck className="h-3.5 w-3.5" /> },
             ].map((g) => (
               <button
                 key={g.id}
@@ -396,8 +599,262 @@ export const ScamBusterGames: React.FC<Props> = ({ onEarnBonusXp, onJumpToShare 
                 {g.icon} {g.label}
               </button>
             ))}
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setShowAdminBuilder((s) => !s)}
+                className="inline-flex items-center gap-1 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
+              >
+                {showAdminBuilder ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                {showAdminBuilder ? 'Close Builder' : 'Admin: + Add Scam Game'}
+              </button>
+            )}
           </div>
         </div>
+
+        {adminMsg && <div className="rounded-xl bg-teal-50 px-3.5 py-2 text-xs font-bold text-teal-900">{adminMsg}</div>}
+
+        {/* ADMIN SCAM GAME BUILDER */}
+        {isAdmin && showAdminBuilder && (
+          <form
+            onSubmit={handleCreateAdminGame}
+            className="rounded-2xl border-2 border-teal-200 bg-teal-50/40 p-4 space-y-3"
+          >
+            <div className="text-sm font-extrabold text-teal-950">Admin Scam Awareness Game Builder</div>
+            <div className="grid gap-3 md:grid-cols-3">
+              <label className="space-y-1 text-xs">
+                <span className="font-bold text-slate-700">Game Engine</span>
+                <select
+                  value={newGameType}
+                  onChange={(e) => setNewGameType(e.target.value as ScamCustomGameType)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"
+                >
+                  <option value="rapid_scenario">1. Spot the Scam! (Rapid Scenario)</option>
+                  <option value="chat_roleplay">2. Beat the Scammer (Chat Roleplay)</option>
+                  <option value="red_flag_detective">3. Red-Flag Detective (Tap Red Flags)</option>
+                </select>
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="font-bold text-slate-700">Scam Category</span>
+                <select
+                  value={newCategory}
+                  onChange={(e) => setNewCategory(e.target.value as ScamCategoryId)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"
+                >
+                  <option value="mobile_money">Mobile Money &amp; SIM Swap</option>
+                  <option value="phishing_sms">Phishing Links &amp; Fake SMS</option>
+                  <option value="investment_crypto">Ponzi, Crypto &amp; Quick-Cash</option>
+                  <option value="job_scholarship">Fake Jobs &amp; Scholarships</option>
+                  <option value="romance_social">Romance &amp; Account Hijack</option>
+                  <option value="online_shopping">Fake Online Shops</option>
+                  <option value="impersonation_gov">Bank, Police &amp; Tax Impostors</option>
+                  <option value="tech_support_ai">Tech Support &amp; AI Voice Scams</option>
+                </select>
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="font-bold text-slate-700">XP Reward (10–150)</span>
+                <input
+                  type="number"
+                  min={10}
+                  max={150}
+                  value={newXp}
+                  onChange={(e) => setNewXp(Number(e.target.value))}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold"
+                />
+              </label>
+            </div>
+
+            <input
+              required
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              placeholder="Game / Scenario Title (e.g. Fake Bank Loan Approval SMS)"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold"
+            />
+
+            {newGameType === 'rapid_scenario' && (
+              <div className="space-y-2.5">
+                <div className="grid gap-2 md:grid-cols-3">
+                  <input
+                    value={rChannel}
+                    onChange={(e) => setRChannel(e.target.value)}
+                    placeholder="Channel (SMS, WhatsApp, Call)"
+                    className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                  />
+                  <input
+                    value={rSender}
+                    onChange={(e) => setRSender(e.target.value)}
+                    placeholder="Sender (e.g. +26097XXXX)"
+                    className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                  />
+                  <select
+                    value={rIsScam ? 'scam' : 'safe'}
+                    onChange={(e) => setRIsScam(e.target.value === 'scam')}
+                    className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold"
+                  >
+                    <option value="scam">Correct Answer: SCAM</option>
+                    <option value="safe">Correct Answer: SAFE / LEGIT</option>
+                  </select>
+                </div>
+                <textarea
+                  rows={2}
+                  value={rMessage}
+                  onChange={(e) => setRMessage(e.target.value)}
+                  placeholder="Exact message or call script the player must judge..."
+                  className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs"
+                />
+                <div className="grid gap-2 md:grid-cols-2">
+                  <input
+                    value={rTactic}
+                    onChange={(e) => setRTactic(e.target.value)}
+                    placeholder="Psychological tactic (e.g. Fake Urgency)"
+                    className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                  />
+                  <input
+                    value={rExplanation}
+                    onChange={(e) => setRExplanation(e.target.value)}
+                    placeholder="Teaching explanation shown after answering..."
+                    className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+            )}
+
+            {newGameType === 'chat_roleplay' && (
+              <div className="space-y-2.5">
+                <input
+                  value={cScammerName}
+                  onChange={(e) => setCScammerName(e.target.value)}
+                  placeholder="Scammer persona (e.g. Fake Mobile Money Agent)"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                />
+                <textarea
+                  rows={2}
+                  value={cScammerMsg}
+                  onChange={(e) => setCScammerMsg(e.target.value)}
+                  placeholder="Scammer's incoming chat message..."
+                  className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs"
+                />
+                <div className="grid gap-2 md:grid-cols-2">
+                  <input
+                    value={cBestReply}
+                    onChange={(e) => setCBestReply(e.target.value)}
+                    placeholder="Best Scam-Buster Reply (Correct)"
+                    className="rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs"
+                  />
+                  <input
+                    value={cBestOutcome}
+                    onChange={(e) => setCBestOutcome(e.target.value)}
+                    placeholder="Outcome message when player picks Best Reply"
+                    className="rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs"
+                  />
+                  <input
+                    value={cTrapReply1}
+                    onChange={(e) => setCTrapReply1(e.target.value)}
+                    placeholder="Risky Trap Option 1"
+                    className="rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs"
+                  />
+                  <input
+                    value={cTrapOutcome1}
+                    onChange={(e) => setCTrapOutcome1(e.target.value)}
+                    placeholder="Outcome when player picks Trap 1"
+                    className="rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs"
+                  />
+                  <input
+                    value={cTrapReply2}
+                    onChange={(e) => setCTrapReply2(e.target.value)}
+                    placeholder="Risky Trap Option 2 (optional)"
+                    className="rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs"
+                  />
+                  <input
+                    value={cTrapOutcome2}
+                    onChange={(e) => setCTrapOutcome2(e.target.value)}
+                    placeholder="Outcome when player picks Trap 2"
+                    className="rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+            )}
+
+            {newGameType === 'red_flag_detective' && (
+              <div className="space-y-2.5">
+                <input
+                  value={dNormalText}
+                  onChange={(e) => setDNormalText(e.target.value)}
+                  placeholder="Normal safe context segment (e.g. Hello customer,)"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                />
+                <div className="grid gap-2 md:grid-cols-2">
+                  <input
+                    value={dFlag1}
+                    onChange={(e) => setDFlag1(e.target.value)}
+                    placeholder="Red Flag Phrase #1 (clickable trap)"
+                    className="rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs"
+                  />
+                  <input
+                    value={dHint1}
+                    onChange={(e) => setDHint1(e.target.value)}
+                    placeholder="Why Red Flag #1 is dangerous"
+                    className="rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs"
+                  />
+                  <input
+                    value={dFlag2}
+                    onChange={(e) => setDFlag2(e.target.value)}
+                    placeholder="Red Flag Phrase #2 (optional)"
+                    className="rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs"
+                  />
+                  <input
+                    value={dHint2}
+                    onChange={(e) => setDHint2(e.target.value)}
+                    placeholder="Why Red Flag #2 is dangerous"
+                    className="rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAdminBuilder(false)}
+                className="rounded-xl border border-slate-300 bg-white px-4 py-1.5 text-xs font-bold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-teal-700 px-5 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
+              >
+                Publish Scam Game
+              </button>
+            </div>
+
+            {customGames.length > 0 && (
+              <div className="border-t border-teal-200 pt-3 space-y-1.5">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-teal-900">
+                  Admin Published Custom Games ({customGames.length})
+                </div>
+                {customGames.map((cg) => (
+                  <div
+                    key={cg.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-xs"
+                  >
+                    <span>
+                      <strong>{cg.title}</strong> <span className="text-slate-500">({cg.gameType})</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleArchiveCustomGame(cg.id)}
+                      className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-600 hover:bg-rose-50 hover:text-rose-800"
+                    >
+                      <Archive className="h-3 w-3" /> Archive
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </form>
+        )}
 
         {/* GAME 1: SPOT THE SCAM RAPID-FIRE */}
         {activeGame === 'rapid' && (
@@ -406,7 +863,7 @@ export const ScamBusterGames: React.FC<Props> = ({ onEarnBonusXp, onJumpToShare 
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center space-y-3">
                 <Trophy className="mx-auto h-10 w-10 text-amber-500" />
                 <h4 className="text-lg font-extrabold text-slate-900">
-                  Round Complete! You busted {rapidCorrect} / {RAPID_SCENARIOS.length} scenarios!
+                  Round Complete! You busted {rapidCorrect} / {allRapidScenarios.length} scenarios!
                 </h4>
                 <p className="text-xs text-slate-700">
                   Your scam-spotting instincts are getting sharper. Share what you learned with a friend or family member today!
@@ -423,7 +880,7 @@ export const ScamBusterGames: React.FC<Props> = ({ onEarnBonusXp, onJumpToShare 
               <div className="space-y-4">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-600">
                   <span>
-                    Scenario {rapidIdx + 1} of {RAPID_SCENARIOS.length}
+                    Scenario {rapidIdx + 1} of {allRapidScenarios.length}
                   </span>
                   <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-900">
                     Streak: {rapidStreak} 🔥
@@ -494,10 +951,10 @@ export const ScamBusterGames: React.FC<Props> = ({ onEarnBonusXp, onJumpToShare 
           <div className="space-y-4">
             <div className="flex items-center justify-between text-xs font-bold text-slate-600">
               <span>
-                Roleplay {chatIdx + 1} of {CHAT_CHALLENGES.length}: {currentChat.scammerName}
+                Roleplay {chatIdx + 1} of {allChatChallenges.length}: {currentChat.scammerName}
               </span>
               <div className="flex gap-1.5">
-                {CHAT_CHALLENGES.map((c, idx) => (
+                {allChatChallenges.map((c, idx) => (
                   <button
                     key={c.id}
                     type="button"
@@ -561,7 +1018,7 @@ export const ScamBusterGames: React.FC<Props> = ({ onEarnBonusXp, onJumpToShare 
                 {currentCase.title} — Tap every hidden red flag ({foundCountInCase}/{totalFlagsInCase} found)
               </span>
               <div className="flex gap-1.5">
-                {DETECTIVE_CASES.map((dc, idx) => (
+                {allDetectiveCases.map((dc, idx) => (
                   <button
                     key={dc.id}
                     type="button"
