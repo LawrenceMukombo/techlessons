@@ -22,6 +22,7 @@ import {
 import { AFRICAN_NEURAL_VOICES, synthesizeAfricanSpeech } from './tts.js';
 import { createPremiumRouter, pushNotification } from './premiumRoutes.js';
 import { createScormRouter } from './scormRoutes.js';
+import { createScamRouter } from './scamRoutes.js';
 
 interface AuthedRequest extends Request {
   user?: UserProfile;
@@ -2223,6 +2224,15 @@ export function createApp(db: DatabaseSync): express.Express {
       db,
       requireAuth,
       requireActiveProfile,
+      requireRole: (roles) => requireRole(...roles),
+    })
+  );
+
+  // Mount "How I Was Scammed" Community Scam Awareness Hub router
+  app.use(
+    createScamRouter({
+      db,
+      requireAuth,
       requireRole: (roles) => requireRole(...roles),
     })
   );

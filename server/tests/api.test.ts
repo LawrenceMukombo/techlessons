@@ -742,3 +742,64 @@ test('SCORM 1.2 & 2004 package upload, security validation, content serving, and
   assert.equal(loadedCmi.body.data.state.completionStatus, 'passed');
   assert.equal(loadedCmi.body.data.state.lessonLocation, 'slide-final');
 });
+
+test('How I Was Scammed hub: 18 seeded categorized scams, anonymous/named posting, voice translation, unlimited likes & strict 10-comment cap', async () => {
+  // 1. Seeded scams across 8 categories
+  const listRes = await req('/api/scams');
+  assert.equal(listRes.status, 200);
+  assert.ok(listRes.body.data.stories.length >= 18);
+  assert.equal(listRes.body.data.categories.length, 8);
+
+  // 2. Post anonymous voice-transcribed story (guest allowed)
+  const postRes = await req('/api/scams', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      category: 'mobile_money',
+      title: 'Fake Promo SMS Almost Got Me',
+      storyText: 'Someone called saying I won a phone and asked for my PIN.',
+      isAnonymous: true,
+      inputMode: 'voice',
+      originalLanguage: 'en',
+      redFlags: ['Asked for PIN'],
+      lessonLearned: 'Never share your PIN with anyone.',
+    }),
+  });
+  assert.equal(postRes.status, 201);
+  assert.equal(postRes.body.data.authorDisplayName, 'Anonymous Survivor');
+  const storyId = postRes.body.data.id;
+
+  // 3. Unlimited likes
+  const like1 = await req(`/api/scams/${storyId}/like`, { method: 'POST' });
+  const like2 = await req(`/api/scams/${storyId}/like`, { method: 'POST' });
+  const like3 = await req(`/api/scams/${storyId}/like`, { method: 'POST' });
+  assert.equal(like1.status, 200);
+  assert.equal(like3.body.data.likesCount, like2.body.data.likesCount + 1);
+
+  // 4. Strict 10-comment cap
+  for (let i = 1; i <= 10; i++) {
+    const cRes = await req(`/api/scams/${storyId}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body: `Helpful safety tip #${i}`, isAnonymous: i % 2 === 0, authorName: `User ${i}` }),
+    });
+    assert.equal(cRes.status, 201);
+    assert.equal(cRes.body.data.commentCount, i);
+  }
+  const c11 = await req(`/api/scams/${storyId}/comments`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ body: 'Comment 11 should be blocked' }),
+  });
+  assert.equal(c11.status, 400);
+  assert.equal(c11.body.code, 'COMMENT_LIMIT_REACHED');
+
+  // 5. Translation endpoint
+  const tr = await req('/api/scams/translate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: 'Balinyengele indalama pa foni', sourceLanguage: 'bem' }),
+  });
+  assert.equal(tr.status, 200);
+  assert.ok(String(tr.body.data.translatedText).toLowerCase().includes('money'));
+});

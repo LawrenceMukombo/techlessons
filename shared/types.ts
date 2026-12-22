@@ -429,5 +429,46 @@ export interface ScormCmiState {
   updatedAt: string | null;
 }
 
+export type ScamCategoryId =
+  | 'mobile_money'
+  | 'phishing_sms'
+  | 'investment_crypto'
+  | 'job_scholarship'
+  | 'romance_social'
+  | 'online_shopping'
+  | 'impersonation_gov'
+  | 'tech_support_ai';
+
+export interface ScamCommentRecord {
+  id: string;
+  storyId: string;
+  isAnonymous: boolean;
+  authorDisplayName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface ScamStoryRecord {
+  id: string;
+  isAnonymous: boolean;
+  authorDisplayName: string;
+  category: ScamCategoryId;
+  title: string;
+  storyText: string;
+  originalLanguage: string;
+  originalTranscript: string;
+  inputMode: 'typed' | 'voice';
+  redFlags: string[];
+  lessonLearned: string;
+  amountLostHint: string;
+  channel: string;
+  likesCount: number;
+  status: 'published' | 'hidden';
+  createdAt: string;
+  comments: ScamCommentRecord[];
+  commentCount: number;
+  commentLimit: number;
+}
+
 export const MASTERY_THRESHOLD_PERCENT = 80;
 export const CONSENT_NOTICE_VERSION = 'zm-pilot-notice-v1.0';

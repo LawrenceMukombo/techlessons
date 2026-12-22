@@ -24,6 +24,7 @@ import {
   Radio,
   HeartHandshake,
   Package,
+  ShieldAlert,
 } from 'lucide-react';
 import type {
   AppLocale,
@@ -78,8 +79,11 @@ const GuardianPortal = lazy(() => import('./components/GuardianPortal').then((m)
 const ScormLibraryAndPlayer = lazy(() =>
   import('./components/ScormLibraryAndPlayer').then((m) => ({ default: m.ScormLibraryAndPlayer }))
 );
+const ScamAwarenessHub = lazy(() =>
+  import('./components/ScamAwarenessHub').then((m) => ({ default: m.ScamAwarenessHub }))
+);
 
-type WorkspaceMode = 'learner' | 'teacher' | 'admin' | 'collaborate' | 'projects' | 'live' | 'guardian' | 'scorm';
+type WorkspaceMode = 'learner' | 'teacher' | 'admin' | 'collaborate' | 'projects' | 'live' | 'guardian' | 'scorm' | 'scams';
 
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -844,6 +848,7 @@ export default function App() {
                   {navBtn(mode === 'learner' && learnerTab === 'practice', () => { setMode('learner'); setLearnerTab('practice'); }, <Dumbbell className="h-4 w-4" />, getLocalePack(locale).nav.practice)}
                   {navBtn(mode === 'projects', () => setMode('projects'), <FolderKanban className="h-4 w-4" />, getLocalePack(locale).nav.projects)}
                   {navBtn(mode === 'scorm', () => setMode('scorm'), <Package className="h-4 w-4" />, 'SCORM Courses')}
+                  {navBtn(mode === 'scams', () => setMode('scams'), <ShieldAlert className="h-4 w-4" />, 'How I Was Scammed')}
                   {navBtn(mode === 'live', () => setMode('live'), <Radio className="h-4 w-4" />, getLocalePack(locale).nav.liveClass)}
                   {navBtn(
                     mode === 'collaborate',
@@ -1016,6 +1021,10 @@ export default function App() {
             ) : mode === 'scorm' ? (
               <Suspense fallback={<div className="p-8 text-center text-sm text-slate-500">Loading SCORM Courses...</div>}>
                 <ScormLibraryAndPlayer user={user} isGuest={isGuest} />
+              </Suspense>
+            ) : mode === 'scams' ? (
+              <Suspense fallback={<div className="p-8 text-center text-sm text-slate-500">Loading Scam Awareness Hub...</div>}>
+                <ScamAwarenessHub user={user} isGuest={isGuest} />
               </Suspense>
             ) : mode === 'live' ? (
               <Suspense fallback={<div className="p-8 text-center text-sm text-slate-500">Loading Live Classroom...</div>}>

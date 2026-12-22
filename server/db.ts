@@ -380,6 +380,39 @@ export function initSchema(db: DatabaseSync): void {
       PRIMARY KEY (user_id, package_id)
     );
 
+    CREATE TABLE IF NOT EXISTS scam_stories (
+      id TEXT PRIMARY KEY,
+      user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      is_anonymous INTEGER NOT NULL DEFAULT 1,
+      author_display_name TEXT NOT NULL DEFAULT 'Anonymous Survivor',
+      category TEXT NOT NULL,
+      title TEXT NOT NULL,
+      story_text TEXT NOT NULL,
+      original_language TEXT NOT NULL DEFAULT 'en',
+      original_transcript TEXT NOT NULL DEFAULT '',
+      input_mode TEXT NOT NULL DEFAULT 'typed' CHECK (input_mode IN ('typed', 'voice')),
+      red_flags_json TEXT NOT NULL DEFAULT '[]',
+      lesson_learned TEXT NOT NULL DEFAULT '',
+      amount_lost_hint TEXT NOT NULL DEFAULT '',
+      channel TEXT NOT NULL DEFAULT 'Phone / SMS',
+      likes_count INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('published', 'hidden')),
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS scam_story_comments (
+      id TEXT PRIMARY KEY,
+      story_id TEXT NOT NULL REFERENCES scam_stories(id) ON DELETE CASCADE,
+      user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      is_anonymous INTEGER NOT NULL DEFAULT 0,
+      author_display_name TEXT NOT NULL,
+      body TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_scam_stories_cat ON scam_stories(category, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_scam_comments_story ON scam_story_comments(story_id, created_at ASC);
+
     CREATE INDEX IF NOT EXISTS idx_lessons_module ON lessons(module_id, sort_order);
     CREATE INDEX IF NOT EXISTS idx_lesson_versions_lesson ON lesson_versions(lesson_id, created_at);
     CREATE INDEX IF NOT EXISTS idx_progress_user ON lesson_progress(user_id);

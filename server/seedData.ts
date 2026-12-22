@@ -7,6 +7,7 @@ import { SEED_LESSONS_PART_2 } from './seedLessonsPart2.js';
 import { SEED_MODULES_PART_2, SEED_LESSONS_PART_3 } from './seedLessonsPart3.js';
 import { SEED_MODULE_GAMIFIED, SEED_LESSONS_GAMIFIED } from './seedLessonsGamified.js';
 import { SEED_MODULE_DIGITAL_TECH, SEED_LESSONS_DIGITAL_TECH } from './seedLessonsDigitalTech.js';
+import { seedScamStories } from './seedScams.js';
 
 export const ALL_SEED_MODULES = [...SEED_MODULES, ...SEED_MODULES_PART_2, SEED_MODULE_GAMIFIED, SEED_MODULE_DIGITAL_TECH];
 export const ALL_SEED_LESSONS = [
@@ -238,4 +239,7 @@ export function seedDatabase(db: DatabaseSync): void {
       VALUES (?, 'user-admin-1', 'Platform Administrator', 'SEED_INITIALIZED', 'system', 'ict-foundations', 'Seeded 5 modules and 25 interactive lessons (v1.0)', ?)
     `).run(crypto.randomUUID(), now);
   }
+
+  // 7. Seed categorized "How I Was Scammed" awareness stories (INSERT OR IGNORE)
+  seedScamStories(db);
 }
