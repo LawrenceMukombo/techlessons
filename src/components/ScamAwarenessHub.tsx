@@ -17,6 +17,10 @@ import {
   EyeOff,
   Gamepad2,
   BookOpen,
+  PhoneCall,
+  Copy,
+  Check,
+  ExternalLink,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import type { ScamCategoryId, ScamStoryRecord, UserProfile } from '../../shared/types';
@@ -55,8 +59,79 @@ interface SpeechRecLike {
   stop: () => void;
 }
 
+interface HelplineItem {
+  id: string;
+  agency: string;
+  category: 'National Cybercrime & Police' | 'Mobile Money Fraud Lines';
+  primaryNumber: string;
+  dialHref: string;
+  altNumber?: string;
+  altDialHref?: string;
+  ussdOrWeb?: string;
+  description: string;
+}
+
+const ANTI_FRAUD_HELPLINES: HelplineItem[] = [
+  {
+    id: 'hl-zicta',
+    agency: 'ZICTA — Cybercrime & Scam Reporting (Toll-Free)',
+    category: 'National Cybercrime & Police',
+    primaryNumber: '7070',
+    dialHref: 'tel:7070',
+    altNumber: '+260 211 378 200',
+    altDialHref: 'tel:+260211378200',
+    ussdOrWeb: 'Dial *707# to report/block scam numbers • info@zicta.zm',
+    description: 'Official Zambia ICT regulator toll-free line for mobile scams, SIM swaps, phishing SMS, and online fraud.',
+  },
+  {
+    id: 'hl-police-emerg',
+    agency: 'Zambia Police — Emergency & Anti-Fraud Unit',
+    category: 'National Cybercrime & Police',
+    primaryNumber: '991',
+    dialHref: 'tel:991',
+    altNumber: '+260 211 253 161',
+    altDialHref: 'tel:+260211253161',
+    ussdOrWeb: 'General Emergency: 999 • antifrauds.lusaka@zambiapolice.org.zm',
+    description: 'Call 991/999 for urgent emergencies or +260 211 253 161 for the Police Headquarters Anti-Fraud & Cyber Crime Unit.',
+  },
+  {
+    id: 'hl-airtel',
+    agency: 'Airtel Money Zambia — Fraud & Account Freeze',
+    category: 'Mobile Money Fraud Lines',
+    primaryNumber: '111',
+    dialHref: 'tel:111',
+    altNumber: '+260 977 770 097',
+    altDialHref: 'tel:+260977770097',
+    ussdOrWeb: 'AirtelCustomerServices@zm.airtel.com',
+    description: 'Call immediately to freeze a compromised Airtel Money wallet, report a wrong transfer trick, or block a SIM swap.',
+  },
+  {
+    id: 'hl-mtn',
+    agency: 'MTN MoMo Zambia — Fraud & Customer Care',
+    category: 'Mobile Money Fraud Lines',
+    primaryNumber: '215',
+    dialHref: 'tel:215',
+    altNumber: '+260 966 750 750',
+    altDialHref: 'tel:+260966750750',
+    ussdOrWeb: 'Alt short code: 303 • MoMoSupport.ZM@mtn.com',
+    description: 'Report suspected MTN MoMo fraud, unauthorized withdrawals, or spoofed deposit SMS messages right away.',
+  },
+  {
+    id: 'hl-zamtel',
+    agency: 'Zamtel Money — Fraud & Support Line',
+    category: 'Mobile Money Fraud Lines',
+    primaryNumber: '111',
+    dialHref: 'tel:111',
+    altNumber: '+260 211 333 152',
+    altDialHref: 'tel:+260211333152',
+    ussdOrWeb: 'WhatsApp Support: +260 956 200 000',
+    description: 'Contact Zamtel support immediately to secure your Zamtel Money wallet or report scam calls.',
+  },
+];
+
 export const ScamAwarenessHub: React.FC<Props> = ({ user, isGuest, onEarnBonusXp }) => {
-  const [viewMode, setViewMode] = useState<'stories' | 'games'>('stories');
+  const [viewMode, setViewMode] = useState<'stories' | 'games' | 'helplines'>('stories');
+  const [copiedPhone, setCopiedPhone] = useState<string | null>(null);
   const [stories, setStories] = useState<ScamStoryRecord[]>([]);
   const [categories, setCategories] = useState<CategoryMeta[]>([]);
   const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
@@ -363,10 +438,134 @@ export const ScamAwarenessHub: React.FC<Props> = ({ user, isGuest, onEarnBonusXp
           >
             <Gamepad2 className="h-3.5 w-3.5" /> Scam Buster Games &amp; Anti-Stigma Pledge
           </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('helplines')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+              viewMode === 'helplines' ? 'bg-white text-rose-900' : 'bg-rose-950/40 text-amber-200 hover:bg-rose-950/60'
+            }`}
+          >
+            <PhoneCall className="h-3.5 w-3.5" /> Anti-Fraud Helplines (Call Now)
+          </button>
         </div>
       </section>
 
+      {/* Quick Emergency Anti-Fraud Call Strip (Always Visible) */}
+      <div className="hc-surface flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50/70 px-4 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2 font-bold text-rose-950">
+          <PhoneCall className="h-4 w-4 text-rose-600" />
+          <span>Scammed right now? Call official help immediately:</span>
+          <a href="tel:7070" className="rounded-lg bg-rose-700 px-2.5 py-1 font-extrabold text-white hover:bg-rose-800">
+            ZICTA: 7070
+          </a>
+          <a href="tel:991" className="rounded-lg bg-slate-900 px-2.5 py-1 font-extrabold text-white hover:bg-slate-800">
+            Police: 991
+          </a>
+          <a href="tel:+260211253161" className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 font-extrabold text-rose-900 hover:bg-rose-100">
+            Anti-Fraud HQ: +260 211 253 161
+          </a>
+        </div>
+        <button
+          type="button"
+          onClick={() => setViewMode('helplines')}
+          className="font-extrabold text-rose-800 underline hover:text-rose-950"
+        >
+          View all numbers (Airtel, MTN, Zamtel) →
+        </button>
+      </div>
+
       {toast && <div className="rounded-xl bg-teal-50 px-4 py-2.5 text-xs font-bold text-teal-900">{toast}</div>}
+
+      {viewMode === 'helplines' && (
+        <div className="space-y-5">
+          <section className="hc-surface rounded-2xl border-2 border-rose-200 bg-white p-5 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+              <div>
+                <h2 className="flex items-center gap-2 text-lg font-extrabold text-slate-900">
+                  <PhoneCall className="h-5 w-5 text-rose-600" /> Official Anti-Fraud &amp; Cybercrime Phone Numbers
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Tap any number on mobile to call directly, or copy it to your phone. Remember: real agents will <strong>NEVER</strong> ask for your PIN, password, or SMS OTP!
+                </p>
+              </div>
+              <a
+                href="https://csa.gov.zm"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-xl border border-teal-300 bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-900 hover:bg-teal-100"
+              >
+                <ExternalLink className="h-3.5 w-3.5" /> Zambia Cyber Security Agency (csa.gov.zm)
+              </a>
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-2">
+              {ANTI_FRAUD_HELPLINES.map((hl) => (
+                <div
+                  key={hl.id}
+                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3"
+                >
+                  <div className="space-y-1">
+                    <span className="inline-block rounded-full bg-rose-100 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-rose-900">
+                      {hl.category}
+                    </span>
+                    <h3 className="text-sm font-extrabold text-slate-900">{hl.agency}</h3>
+                    <p className="text-xs text-slate-600">{hl.description}</p>
+                    {hl.ussdOrWeb && <p className="text-[11px] font-semibold text-teal-800">{hl.ussdOrWeb}</p>}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <a
+                      href={hl.dialHref}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-teal-800"
+                    >
+                      <PhoneCall className="h-3.5 w-3.5" /> Call {hl.primaryNumber}
+                    </a>
+                    {hl.altNumber && hl.altDialHref && (
+                      <a
+                        href={hl.altDialHref}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100"
+                      >
+                        <PhoneCall className="h-3.5 w-3.5 text-teal-700" /> {hl.altNumber}
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const num = hl.altNumber || hl.primaryNumber;
+                        void navigator.clipboard?.writeText(num);
+                        setCopiedPhone(hl.id);
+                        setTimeout(() => setCopiedPhone(null), 2000);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-[11px] font-bold text-slate-600 hover:bg-slate-100"
+                    >
+                      {copiedPhone === hl.id ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-600" /> Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" /> Copy
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="hc-surface rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 space-y-2">
+            <h3 className="text-sm font-extrabold text-emerald-950">First 5 Minutes Action Checklist If You Were Scammed</h3>
+            <ol className="list-decimal space-y-1 pl-5 text-xs text-emerald-950">
+              <li><strong>Freeze your account immediately:</strong> Call your mobile money provider (Airtel 111 / MTN 215 / Zamtel 111) or your bank’s official card-blocking line.</li>
+              <li><strong>Change compromised passwords &amp; PINs:</strong> Update your mobile money PIN, banking password, and enable 2-Step Verification on WhatsApp.</li>
+              <li><strong>Save all evidence:</strong> Screenshot the scammer’s phone number, SMS, WhatsApp chat, and transaction ID—do not delete them.</li>
+              <li><strong>Report officially:</strong> Dial <strong>7070</strong> or <strong>*707#</strong> (ZICTA) and report to Zambia Police Anti-Fraud Unit (<strong>+260 211 253 161</strong> or <strong>991</strong>).</li>
+              <li><strong>Break the silence without shame:</strong> Share your story anonymously in DigiSpark so nobody else falls for the same scammer!</li>
+            </ol>
+          </section>
+        </div>
+      )}
 
       {viewMode === 'games' && (
         <ScamBusterGames
