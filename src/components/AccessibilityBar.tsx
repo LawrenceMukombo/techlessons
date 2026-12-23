@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Contrast, BookOpen, Volume2, Wifi, WifiOff, RefreshCw, Type, Moon, Sun, Search, Globe } from 'lucide-react';
+import { Contrast, BookOpen, Volume2, Wifi, WifiOff, RefreshCw, Type, Moon, Sun, Search, Globe, Download, CheckCircle2, Smartphone } from 'lucide-react';
 import { AFRICAN_VOICES, getPreferredAfricanVoice, setPreferredVoice, stopSpeaking } from '../lib/speech';
 import { LOCALE_PACKS } from '../i18n/translations';
 import type { AppLocale } from '../../shared/types';
@@ -25,6 +25,11 @@ interface Props {
   onOpenSearch?: () => void;
   notificationsEnabled?: boolean;
   onNavigateTab?: (tab: string) => void;
+  offlineReady?: boolean;
+  preparingOffline?: boolean;
+  onPrepareFullOffline?: () => void;
+  canInstallPwa?: boolean;
+  onInstallPwa?: () => void;
 }
 
 export const AccessibilityBar: React.FC<Props> = ({
@@ -39,6 +44,11 @@ export const AccessibilityBar: React.FC<Props> = ({
   onOpenSearch,
   notificationsEnabled = false,
   onNavigateTab,
+  offlineReady = false,
+  preparingOffline = false,
+  onPrepareFullOffline,
+  canInstallPwa = false,
+  onInstallPwa,
 }) => {
   const sizes: Array<AccessibilityState['textSize']> = ['sm', 'md', 'lg', 'xl'];
   const [selectedVoice, setSelectedVoice] = useState(getPreferredAfricanVoice());
@@ -166,6 +176,33 @@ export const AccessibilityBar: React.FC<Props> = ({
         )}
 
         <NotificationBell enabled={notificationsEnabled} onNavigateTab={onNavigateTab} />
+
+        {onPrepareFullOffline && (
+          <button
+            type="button"
+            disabled={preparingOffline}
+            onClick={onPrepareFullOffline}
+            title="Cache all 51 lessons, 18 scam stories, games, and app screens for 100% offline use"
+            className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 font-bold transition ${
+              offlineReady
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                : 'border-teal-300 bg-teal-50 text-teal-900 hover:bg-teal-100'
+            }`}
+          >
+            {offlineReady ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> : <Download className="h-3.5 w-3.5" />}
+            {preparingOffline ? 'Caching...' : offlineReady ? '100% Offline Ready' : 'Make 100% Offline'}
+          </button>
+        )}
+
+        {canInstallPwa && onInstallPwa && (
+          <button
+            type="button"
+            onClick={onInstallPwa}
+            className="inline-flex items-center gap-1 rounded-md bg-indigo-700 px-2.5 py-1 font-bold text-white hover:bg-indigo-800"
+          >
+            <Smartphone className="h-3.5 w-3.5" /> Install App
+          </button>
+        )}
 
         <span
           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ${

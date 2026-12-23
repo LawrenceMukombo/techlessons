@@ -43,11 +43,19 @@ import type {
 import { apiRequest, getStoredToken, setStoredToken, setUnauthorizedHandler } from './lib/api';
 import {
   clearSyncedEvents,
+  enqueueOfflineMutation,
   enqueueSyncEvent,
+  flushOfflineMutations,
+  getCachedUserProfile,
+  getOfflineKv,
   getOfflineLessons,
   getOfflineModules,
+  getQueuedMutations,
   getQueuedSyncEvents,
+  prepareFullOfflinePack,
   removeOfflineLesson,
+  saveAllOfflineLessons,
+  saveCachedUserProfile,
   saveOfflineLesson,
   saveOfflineModules,
 } from './lib/offline';
@@ -134,6 +142,12 @@ export default function App() {
   });
   const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(new Set());
   const [notesMap, setNotesMap] = useState<Record<string, string>>({});
+  const [offlineReady, setOfflineReady] = useState(false);
+  const [preparingOffline, setPreparingOffline] = useState(false);
+  const [offlineToast, setOfflineToast] = useState('');
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<{
+    prompt: () => Promise<void>;
+  } | null>(null);
   const [idleLocked, setIdleLocked] = useState(false);
   const [celebration, setCelebration] = useState<{ title: string; subtitle: string; xp: number } | null>(null);
 
@@ -195,26 +209,34 @@ export default function App() {
     if (next.has(lessonId)) next.delete(lessonId);
     else next.add(lessonId);
     setBookmarkedIds(next);
-    if (user && !isGuest && isOnline) {
-      try {
-        await apiRequest(`/api/bookmarks/${lessonId}`, { method: 'POST' });
-      } catch {
-        // keep optimistic state
+    if (user && !isGuest) {
+      if (isOnline) {
+        try {
+          await apiRequest(`/api/bookmarks/${lessonId}`, { method: 'POST' });
+        } catch {
+          await enqueueOfflineMutation({ url: `/api/bookmarks/${lessonId}`, method: 'POST', label: 'Bookmark toggle' });
+        }
+      } else {
+        await enqueueOfflineMutation({ url: `/api/bookmarks/${lessonId}`, method: 'POST', label: 'Bookmark toggle' });
       }
+      await loadOfflineState(user.id);
     }
   };
 
   const handleSaveNote = async (lessonId: string, content: string) => {
     setNotesMap((prev) => ({ ...prev, [lessonId]: content }));
-    if (user && !isGuest && isOnline) {
-      try {
-        await apiRequest(`/api/notes/${lessonId}`, {
-          method: 'PUT',
-          body: JSON.stringify({ content }),
-        });
-      } catch {
-        // keep optimistic state
+    if (user && !isGuest) {
+      const payload = JSON.stringify({ content });
+      if (isOnline) {
+        try {
+          await apiRequest(`/api/notes/${lessonId}`, { method: 'PUT', body: payload });
+        } catch {
+          await enqueueOfflineMutation({ url: `/api/notes/${lessonId}`, method: 'PUT', body: payload, label: 'Study note' });
+        }
+      } else {
+        await enqueueOfflineMutation({ url: `/api/notes/${lessonId}`, method: 'PUT', body: payload, label: 'Study note' });
       }
+      await loadOfflineState(user.id);
     }
   };
 
@@ -236,6 +258,7 @@ export default function App() {
       // ignore network errors on logout
     }
     setStoredToken(null);
+    void saveCachedUserProfile(null);
     setUser(null);
     setIsGuest(false);
     setActiveLesson(null);
@@ -278,15 +301,24 @@ export default function App() {
     });
   }, []);
 
-  // Online / Offline listeners
+  // Online / Offline & PWA Install Prompt listeners
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e as unknown as { prompt: () => Promise<void> });
+    };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    void getOfflineKv<string>('full_offline_ready_at').then((ts) => {
+      if (ts) setOfflineReady(true);
+    });
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
     };
   }, []);
 
@@ -298,9 +330,14 @@ export default function App() {
       ]);
       setModules(modRes.data.modules);
       setLessons(lesRes.data.lessons);
-      await saveOfflineModules(modRes.data.modules);
+      // Automatically mirror ALL 10 modules & 51 lessons into IndexedDB for 100% offline readiness
+      await Promise.all([
+        saveOfflineModules(modRes.data.modules),
+        saveAllOfflineLessons(lesRes.data.lessons),
+      ]);
+      setDownloadedIds(new Set(lesRes.data.lessons.map((l) => l.id)));
     } catch {
-      // Offline fallback: restore both modules and saved lessons from IndexedDB
+      // Offline fallback: restore both modules and all lessons from IndexedDB
       const [offlineMods, offlineLessons] = await Promise.all([getOfflineModules(), getOfflineLessons()]);
       if (offlineMods.length > 0) setModules(offlineMods);
       if (offlineLessons.length > 0) setLessons(offlineLessons);
@@ -310,8 +347,8 @@ export default function App() {
   const loadOfflineState = useCallback(async (uid?: string) => {
     const saved = await getOfflineLessons();
     setDownloadedIds(new Set(saved.map((l) => l.id)));
-    const queued = await getQueuedSyncEvents(uid);
-    setPendingSyncCount(queued.length);
+    const [queued, muts] = await Promise.all([getQueuedSyncEvents(uid), getQueuedMutations()]);
+    setPendingSyncCount(queued.length + muts.length);
   }, []);
 
   const loadProgress = useCallback(async (u: UserProfile) => {
@@ -341,24 +378,52 @@ export default function App() {
   }, []);
 
   const syncPendingEvents = useCallback(async () => {
-    if (!user || !isOnline) return;
-    const queued = await getQueuedSyncEvents(user.id);
-    if (queued.length === 0) return;
+    if (!isOnline) return;
+    const queued = user ? await getQueuedSyncEvents(user.id) : [];
+    const muts = await getQueuedMutations();
+    if (queued.length === 0 && muts.length === 0) return;
     setSyncing(true);
     try {
-      await apiRequest('/api/progress/sync', {
-        method: 'POST',
-        body: JSON.stringify({ events: queued }),
-      });
-      await clearSyncedEvents(queued.map((q) => q.clientEventId));
-      setPendingSyncCount(0);
-      await loadProgress(user);
+      if (user && queued.length > 0) {
+        await apiRequest('/api/progress/sync', {
+          method: 'POST',
+          body: JSON.stringify({ events: queued }),
+        });
+        await clearSyncedEvents(queued.map((q) => q.clientEventId));
+      }
+      if (muts.length > 0) {
+        await flushOfflineMutations();
+      }
+      await loadOfflineState(user?.id);
+      if (user) await loadProgress(user);
     } catch {
       // keep queued for next retry
     } finally {
       setSyncing(false);
     }
-  }, [user, isOnline, loadProgress]);
+  }, [user, isOnline, loadProgress, loadOfflineState]);
+
+  const handlePrepareFullOffline = useCallback(async () => {
+    if (preparingOffline) return;
+    setPreparingOffline(true);
+    setOfflineToast('Preparing 100% offline pack (all 51 lessons, 18 scam stories, games & app screens)...');
+    try {
+      await prepareFullOfflinePack(modules, lessons, (_pct, label) => setOfflineToast(label));
+      setOfflineReady(true);
+      await loadOfflineState(user?.id);
+      setTimeout(() => setOfflineToast(''), 5000);
+    } catch {
+      setOfflineToast('Some items could not be cached while offline — retry when connected.');
+    } finally {
+      setPreparingOffline(false);
+    }
+  }, [preparingOffline, modules, lessons, loadOfflineState, user?.id]);
+
+  const handleInstallPwa = async () => {
+    if (!deferredInstallPrompt) return;
+    await deferredInstallPrompt.prompt();
+    setDeferredInstallPrompt(null);
+  };
 
   useEffect(() => {
     if (isOnline && user) {
@@ -423,6 +488,7 @@ export default function App() {
           const res = await apiRequest<{ user: UserProfile }>('/api/auth/me');
           const u = res.data.user;
           setUser(u);
+          await saveCachedUserProfile(u);
           setLearningPath(u.learningPath);
           setA11y({
             textSize: u.preferredTextSize,
@@ -436,7 +502,15 @@ export default function App() {
           await loadProgress(u);
           await loadOfflineState(u.id);
         } catch {
-          setStoredToken(null);
+          // 100% Offline session persistence: if offline, restore cached user profile instead of logging out!
+          const cached = await getCachedUserProfile();
+          if (cached && !navigator.onLine) {
+            setUser(cached);
+            setLearningPath(cached.learningPath);
+            await loadOfflineState(cached.id);
+          } else {
+            setStoredToken(null);
+          }
         }
       } else {
         await loadOfflineState();
@@ -447,6 +521,7 @@ export default function App() {
 
   const handleAuthenticated = async (u: UserProfile) => {
     setUser(u);
+    void saveCachedUserProfile(u);
     setIsGuest(false);
     setLearningPath(u.learningPath);
     setA11y({
@@ -767,6 +842,11 @@ export default function App() {
         onChangeLocale={handleChangeLocale}
         onOpenSearch={() => setSearchOpen(true)}
         notificationsEnabled={Boolean(user && !isGuest && isOnline)}
+        offlineReady={offlineReady}
+        preparingOffline={preparingOffline}
+        onPrepareFullOffline={handlePrepareFullOffline}
+        canInstallPwa={Boolean(deferredInstallPrompt)}
+        onInstallPwa={handleInstallPwa}
         onNavigateTab={(tab) => {
           setActiveLesson(null);
           if (tab === 'projects') setMode('projects');
@@ -965,6 +1045,11 @@ export default function App() {
           </div>
 
           <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6 lg:p-8">
+            {offlineToast && (
+              <div className="no-print mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900">
+                {offlineToast}
+              </div>
+            )}
             {!activeLesson && (
               <WelcomeLiveBanner
                 user={user}

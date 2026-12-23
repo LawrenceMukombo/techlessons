@@ -23,6 +23,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
+import { enqueueOfflineMutation } from '../lib/offline';
 import type { ScamCategoryId, ScamStoryRecord, UserProfile } from '../../shared/types';
 import { ScamBusterGames } from './ScamBusterGames';
 
@@ -298,15 +299,42 @@ export const ScamAwarenessHub: React.FC<Props> = ({ user, isGuest, onEarnBonusXp
       .filter((s) => s.length >= 2)
       .slice(0, 6);
 
+    const payloadObj = {
+      category,
+      title: title.trim(),
+      storyText: storyText.trim(),
+      isAnonymous,
+      authorName: isAnonymous ? undefined : customName.trim() || user?.displayName || 'Community Member',
+      originalLanguage: chosen.lang,
+      originalTranscript: originalTranscript.trim(),
+      inputMode,
+      redFlags,
+      lessonLearned: lessonLearned.trim(),
+      amountLostHint: amountLostHint.trim(),
+      channel,
+    };
+
     try {
       await apiRequest('/api/scams', {
         method: 'POST',
-        body: JSON.stringify({
+        body: JSON.stringify(payloadObj),
+      });
+      setToast('Thank you! Your "How I Was Scammed" story is now live to protect others.');
+    } catch {
+      await enqueueOfflineMutation({
+        url: '/api/scams',
+        method: 'POST',
+        body: JSON.stringify(payloadObj),
+        label: `Scam story: ${title.trim()}`,
+      });
+      setStories((prev) => [
+        {
+          id: `offline-${Date.now()}`,
+          isAnonymous,
+          authorDisplayName: isAnonymous ? 'Anonymous Survivor' : customName.trim() || user?.displayName || 'Community Member',
           category,
           title: title.trim(),
           storyText: storyText.trim(),
-          isAnonymous,
-          authorName: isAnonymous ? undefined : customName.trim() || user?.displayName || 'Community Member',
           originalLanguage: chosen.lang,
           originalTranscript: originalTranscript.trim(),
           inputMode,
@@ -314,8 +342,17 @@ export const ScamAwarenessHub: React.FC<Props> = ({ user, isGuest, onEarnBonusXp
           lessonLearned: lessonLearned.trim(),
           amountLostHint: amountLostHint.trim(),
           channel,
-        }),
-      });
+          likesCount: 1,
+          status: 'published',
+          createdAt: new Date().toISOString(),
+          comments: [],
+          commentCount: 0,
+          commentLimit: 10,
+        },
+        ...prev,
+      ]);
+      setToast('Saved offline! Your scam warning will automatically sync when internet returns.');
+    }
       setTitle('');
       setStoryText('');
       setOriginalTranscript('');
@@ -325,11 +362,7 @@ export const ScamAwarenessHub: React.FC<Props> = ({ user, isGuest, onEarnBonusXp
       setInputMode('typed');
       setVoiceStatus('');
       setShowComposer(false);
-      setToast('Thank you! Your "How I Was Scammed" story is now live to protect others.');
       await loadStories();
-    } catch (err) {
-      setToast(err instanceof Error ? err.message : 'Unable to publish story.');
-    }
   };
 
   const handleLike = async (storyId: string) => {

@@ -68,6 +68,13 @@ export function stopSpeaking(): void {
     sharedAudio.pause();
     sharedAudio.currentTime = 0;
   }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
+    }
+  }
 }
 
 const OFFLINE_TTS_CACHE = 'digispark-tts-offline-v1';
@@ -163,7 +170,27 @@ export async function speakNaturalAfrican(
     blobUrl = await fetchAudioBlobUrl(clean, selectedAfricanVoice, controller.signal);
   } catch {
     if (mySeq === playSeq && !controller.signal.aborted) {
-      callbacks.onError?.('Voice service unreachable');
+      // 100% Offline fallback: use device's built-in offline speechSynthesis if MP3 isn't cached yet
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          const utt = new SpeechSynthesisUtterance(clean);
+          utt.rate = 0.96;
+          utt.onstart = () => {
+            if (mySeq === playSeq) callbacks.onStart?.();
+          };
+          utt.onend = () => {
+            if (mySeq === playSeq) callbacks.onEnd?.();
+          };
+          utt.onerror = () => {
+            if (mySeq === playSeq) callbacks.onEnd?.();
+          };
+          window.speechSynthesis.speak(utt);
+          return;
+        } catch {
+          // fall through
+        }
+      }
+      callbacks.onError?.('Offline narration unavailable');
     }
     return;
   } finally {
