@@ -431,6 +431,17 @@ export default function App() {
     }
   }, [isOnline, user, syncPendingEvents]);
 
+  // Automatically warm full offline cache in the background once lessons load online
+  useEffect(() => {
+    if (!isOnline || modules.length === 0 || lessons.length === 0 || offlineReady) return;
+    const timer = window.setTimeout(() => {
+      void prepareFullOfflinePack(modules, lessons)
+        .then(() => setOfflineReady(true))
+        .catch(() => undefined);
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [isOnline, modules, lessons, offlineReady]);
+
   // Live online presence heartbeat and online-user directory polling
   const syncPresence = useCallback(
     async (override?: { availability?: 'available' | 'focus'; statusText?: string }) => {
@@ -507,13 +518,30 @@ export default function App() {
           if (cached && !navigator.onLine) {
             setUser(cached);
             setLearningPath(cached.learningPath);
+            await loadProgress(cached);
             await loadOfflineState(cached.id);
           } else {
             setStoredToken(null);
           }
         }
       } else {
-        await loadOfflineState();
+        // If opened in a fresh tab / installed PWA while 100% offline, restore cached profile or Guest Mode automatically
+        if (!navigator.onLine) {
+          const cached = await getCachedUserProfile();
+          if (cached) {
+            setUser(cached);
+            setLearningPath(cached.learningPath);
+            await loadProgress(cached);
+            await loadOfflineState(cached.id);
+          } else {
+            setIsGuest(true);
+            setMode('learner');
+            setLearnerTab('home');
+            await loadOfflineState();
+          }
+        } else {
+          await loadOfflineState();
+        }
       }
       setBooting(false);
     })();

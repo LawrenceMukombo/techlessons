@@ -1,7 +1,7 @@
-const SHELL_CACHE = 'digispark-shell-v3';
-const API_CACHE = 'digispark-api-v3';
+const SHELL_CACHE = 'digispark-shell-v4';
+const API_CACHE = 'digispark-api-v4';
 
-const SHELL_ASSETS = [
+const STATIC_SHELL_ASSETS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
@@ -38,18 +38,31 @@ const CACHEABLE_API_PREFIXES = [
   '/api/health',
 ];
 
+// Extract hashed Vite JS & CSS asset URLs directly from index.html so first-visit offline reload ALWAYS works
+async function precacheShellAndEntryBundles() {
+  const cache = await caches.open(SHELL_CACHE);
+  await Promise.all(STATIC_SHELL_ASSETS.map((a) => cache.add(a).catch(() => undefined)));
+  try {
+    const res = await fetch('/index.html', { cache: 'no-store' });
+    if (res.ok) {
+      const html = await res.clone().text();
+      await cache.put('/index.html', res.clone());
+      await cache.put('/', res);
+      const assetUrls = new Set();
+      const regex = /(?:src|href)=["'](\/assets\/[^"']+)["']/g;
+      let m;
+      while ((m = regex.exec(html)) !== null) {
+        assetUrls.add(m[1]);
+      }
+      await Promise.all([...assetUrls].map((u) => cache.add(u).catch(() => undefined)));
+    }
+  } catch {
+    // ignore if offline during install
+  }
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(SHELL_CACHE)
-      .then((cache) =>
-        Promise.all(
-          SHELL_ASSETS.map((asset) =>
-            cache.add(asset).catch(() => undefined)
-          )
-        )
-      )
-  );
+  event.waitUntil(precacheShellAndEntryBundles());
   self.skipWaiting();
 });
 
@@ -61,6 +74,22 @@ self.addEventListener('activate', (event) => {
     )
   );
   self.clients.claim();
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'CACHE_URLS' && Array.isArray(event.data.urls)) {
+    event.waitUntil(
+      caches.open(SHELL_CACHE).then((cache) =>
+        Promise.all(
+          event.data.urls.map((u) =>
+            fetch(u)
+              .then((r) => (r.ok ? cache.put(u, r) : undefined))
+              .catch(() => undefined)
+          )
+        )
+      )
+    );
+  }
 });
 
 function isCacheableApiGet(pathname) {
@@ -75,31 +104,37 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // 1. Safe read-only API GETs: Network-First with automatic Cache fallback for 100% offline use
+  // 1. Safe read-only API GETs: Network-First, stored by clean URL key (with pathname fallback!)
   if (url.pathname.startsWith('/api/')) {
     if (!isCacheableApiGet(url.pathname)) return;
+    const exactKey = url.pathname + url.search;
+    const baseKey = url.pathname;
     event.respondWith(
       fetch(request)
         .then((response) => {
           if (response.ok) {
-            const clone = response.clone();
-            caches.open(API_CACHE).then((cache) => cache.put(request, clone));
+            const c1 = response.clone();
+            const c2 = response.clone();
+            caches.open(API_CACHE).then((cache) => {
+              cache.put(exactKey, c1);
+              if (exactKey !== baseKey) cache.put(baseKey, c2);
+            });
           }
           return response;
         })
-        .catch(() =>
-          caches.match(request).then((cached) => {
-            if (cached) return cached;
-            return new Response(
-              JSON.stringify({
-                success: false,
-                message: 'Offline mode: cached data not found for this request yet.',
-                code: 'OFFLINE_NO_CACHE',
-              }),
-              { status: 503, headers: { 'Content-Type': 'application/json' } }
-            );
-          })
-        )
+        .catch(async () => {
+          const cache = await caches.open(API_CACHE);
+          const hit = (await cache.match(exactKey)) || (await cache.match(baseKey));
+          if (hit) return hit;
+          return new Response(
+            JSON.stringify({
+              success: false,
+              message: 'Offline mode: cached data not found for this request yet.',
+              code: 'OFFLINE_NO_CACHE',
+            }),
+            { status: 503, headers: { 'Content-Type': 'application/json' } }
+          );
+        })
     );
     return;
   }
@@ -107,34 +142,36 @@ self.addEventListener('fetch', (event) => {
   // 2. Hashed static JS/CSS chunks & media: Cache-First with background refresh
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/media/')) {
     event.respondWith(
-      caches.match(request).then((cached) => {
-        const networkFetch = fetch(request)
-          .then((response) => {
-            if (response.ok) {
-              const clone = response.clone();
-              caches.open(SHELL_CACHE).then((cache) => cache.put(request, clone));
-            }
-            return response;
-          })
-          .catch(() => cached);
-        return cached || networkFetch;
-      })
+      caches.open(SHELL_CACHE).then((cache) =>
+        cache.match(url.pathname).then((cached) => {
+          const networkFetch = fetch(request)
+            .then((response) => {
+              if (response.ok) {
+                cache.put(url.pathname, response.clone());
+              }
+              return response;
+            })
+            .catch(() => cached);
+          return cached || networkFetch;
+        })
+      )
     );
     return;
   }
 
-  // 3. App Shell & Navigation: Network-First with offline fallback to cached page or index.html
+  // 3. App Shell & Navigation: Network-First with reliable offline fallback to index.html
   event.respondWith(
     fetch(request)
       .then((response) => {
         if (response.ok) {
           const clone = response.clone();
-          caches.open(SHELL_CACHE).then((cache) => cache.put(request, clone));
+          caches.open(SHELL_CACHE).then((cache) => cache.put(url.pathname, clone));
         }
         return response;
       })
-      .catch(() =>
-        caches.match(request).then((cached) => cached || caches.match('/index.html') || caches.match('/'))
-      )
+      .catch(async () => {
+        const cache = await caches.open(SHELL_CACHE);
+        return (await cache.match(url.pathname)) || (await cache.match('/index.html')) || (await cache.match('/'));
+      })
   );
 });

@@ -1,5 +1,5 @@
 import type { LessonItem, ModuleItem, UserProfile } from '../../shared/types';
-import { getStoredToken } from './api';
+import { apiRequest, getStoredToken } from './api';
 
 const DB_NAME = 'ict_foundations_offline_v2';
 const DB_VERSION = 3;
@@ -296,11 +296,10 @@ export async function prepareFullOfflinePack(
   await saveAllOfflineLessons(lessons);
 
   const token = getStoredToken();
-  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
   const endpoints = [
     '/api/modules',
     '/api/lessons',
-    '/api/scams',
+    '/api/scams?sort=recent',
     '/api/scams/games',
     ...(token
       ? [
@@ -317,11 +316,9 @@ export async function prepareFullOfflinePack(
   ];
 
   onProgress?.(40, 'Caching API data for 100% offline browsing...');
-  await Promise.all(
-    endpoints.map((ep) => fetch(ep, { headers }).catch(() => undefined))
-  );
+  await Promise.all(endpoints.map((ep) => apiRequest(ep).catch(() => undefined)));
 
-  onProgress?.(75, 'Pre-loading offline UI modules & Scam Buster games...');
+  onProgress?.(70, 'Pre-loading offline UI modules & Scam Buster games...');
   await Promise.all([
     import('../components/ScamAwarenessHub').catch(() => undefined),
     import('../components/ProjectSandbox').catch(() => undefined),
@@ -330,6 +327,17 @@ export async function prepareFullOfflinePack(
     import('../components/LiveClassroomMode').catch(() => undefined),
     import('../components/GuardianPortal').catch(() => undefined),
   ]);
+
+  // Also push every loaded JS/CSS bundle URL into the Service Worker cache so offline reloads never fail
+  onProgress?.(90, 'Locking app bundles into offline storage...');
+  if (typeof performance !== 'undefined' && navigator.serviceWorker?.controller) {
+    const loadedUrls = performance
+      .getEntriesByType('resource')
+      .map((r) => r.name)
+      .filter((n) => n.startsWith(window.location.origin) && (n.includes('/assets/') || n.includes('/media/')))
+      .map((n) => new URL(n).pathname);
+    navigator.serviceWorker.controller.postMessage({ type: 'CACHE_URLS', urls: [...new Set(loadedUrls)] });
+  }
 
   await setOfflineKv('full_offline_ready_at', new Date().toISOString());
   onProgress?.(100, '100% Offline Ready! All lessons, simulators, and scam awareness tools work without internet.');
