@@ -10,5 +10,5 @@ seedDatabase(db);
 const app = createApp(db);
 
 app.listen(PORT, () => {
-  console.log(`ICT Foundations server listening on http://localhost:${PORT}`);
+  console.log(`DigiSpark server listening on http://localhost:${PORT}`);
 });

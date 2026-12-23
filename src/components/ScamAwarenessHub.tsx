@@ -21,10 +21,11 @@ import {
   Copy,
   Check,
   ExternalLink,
+  Share2,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { enqueueOfflineMutation } from '../lib/offline';
-import type { ScamCategoryId, ScamStoryRecord, UserProfile } from '../../shared/types';
+import type { AntiFraudHelplineRecord, ScamCategoryId, ScamStoryRecord, UserProfile } from '../../shared/types';
 import { ScamBusterGames } from './ScamBusterGames';
 
 interface Props {
@@ -167,9 +168,35 @@ export const ScamAwarenessHub: React.FC<Props> = ({ user, isGuest, onEarnBonusXp
   const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [commentAnon, setCommentAnon] = useState<Record<string, boolean>>({});
+  const [sharedStoryId, setSharedStoryId] = useState<string | null>(null);
   const [toast, setToast] = useState('');
 
+  // Dynamic Multi-Country Anti-Fraud Helplines + Admin Builder
+  const [helplines, setHelplines] = useState<AntiFraudHelplineRecord[]>([]);
+  const [showAddHelpline, setShowAddHelpline] = useState(false);
+  const [hlCountry, setHlCountry] = useState('Zambia');
+  const [hlAgency, setHlAgency] = useState('');
+  const [hlCategory, setHlCategory] = useState('National Cybercrime & Police');
+  const [hlPrimary, setHlPrimary] = useState('');
+  const [hlAlt, setHlAlt] = useState('');
+  const [hlExtra, setHlExtra] = useState('');
+  const [hlDesc, setHlDesc] = useState('');
+
   const isStaff = !isGuest && (user?.role === 'teacher' || user?.role === 'admin');
+  const isAdmin = !isGuest && user?.role === 'admin';
+
+  const loadHelplines = async () => {
+    try {
+      const res = await apiRequest<{ helplines: AntiFraudHelplineRecord[] }>('/api/scams/helplines');
+      if (res.data.helplines?.length) setHelplines(res.data.helplines);
+    } catch {
+      // fallback to built-in Zambia helplines offline
+    }
+  };
+
+  useEffect(() => {
+    loadHelplines();
+  }, []);
 
   const loadStories = async () => {
     try {
@@ -183,7 +210,26 @@ export const ScamAwarenessHub: React.FC<Props> = ({ user, isGuest, onEarnBonusXp
         categoryCounts: Record<string, number>;
         totalPublished: number;
       }>(`/api/scams?${qs.toString()}`);
-      setStories(res.data.stories);
+
+      // Client-side filter fallback guarantees category/search filtering works even when offline SW serves cached /api/scams
+      let list = res.data.stories;
+      if (activeCat !== 'all') {
+        list = list.filter((s) => s.category === activeCat);
+      }
+      if (search.trim()) {
+        const q = search.trim().toLowerCase();
+        list = list.filter(
+          (s) =>
+            s.title.toLowerCase().includes(q) ||
+            s.storyText.toLowerCase().includes(q) ||
+            s.lessonLearned.toLowerCase().includes(q) ||
+            s.channel.toLowerCase().includes(q)
+        );
+      }
+      if (sort === 'most_liked') {
+        list = [...list].sort((a, b) => b.likesCount - a.likesCount);
+      }
+      setStories(list);
       setCategories(res.data.categories);
       setCategoryCounts(res.data.categoryCounts);
       setTotalPublished(res.data.totalPublished);
@@ -314,11 +360,13 @@ export const ScamAwarenessHub: React.FC<Props> = ({ user, isGuest, onEarnBonusXp
       channel,
     };
 
+    let syncedOnline = false;
     try {
       await apiRequest('/api/scams', {
         method: 'POST',
         body: JSON.stringify(payloadObj),
       });
+      syncedOnline = true;
       setToast('Thank you! Your "How I Was Scammed" story is now live to protect others.');
     } catch {
       await enqueueOfflineMutation({
@@ -351,18 +399,20 @@ export const ScamAwarenessHub: React.FC<Props> = ({ user, isGuest, onEarnBonusXp
         },
         ...prev,
       ]);
-      setToast('Saved offline! Your scam warning will automatically sync when internet returns.');
+      setToast('Saved offline! Your scam warning is visible now and will sync automatically when internet returns.');
     }
-      setTitle('');
-      setStoryText('');
-      setOriginalTranscript('');
-      setLessonLearned('');
-      setRedFlagsText('');
-      setAmountLostHint('');
-      setInputMode('typed');
-      setVoiceStatus('');
-      setShowComposer(false);
+    setTitle('');
+    setStoryText('');
+    setOriginalTranscript('');
+    setLessonLearned('');
+    setRedFlagsText('');
+    setAmountLostHint('');
+    setInputMode('typed');
+    setVoiceStatus('');
+    setShowComposer(false);
+    if (syncedOnline) {
       await loadStories();
+    }
   };
 
   const handleLike = async (storyId: string) => {
@@ -371,27 +421,102 @@ export const ScamAwarenessHub: React.FC<Props> = ({ user, isGuest, onEarnBonusXp
       const res = await apiRequest<{ likesCount: number }>(`/api/scams/${storyId}/like`, { method: 'POST' });
       setStories((prev) => prev.map((s) => (s.id === storyId ? { ...s, likesCount: res.data.likesCount } : s)));
     } catch {
-      // keep optimistic like
+      await enqueueOfflineMutation({ url: `/api/scams/${storyId}/like`, method: 'POST', label: 'Scam helpful like' });
     }
   };
 
   const handleComment = async (storyId: string) => {
     const body = (commentDrafts[storyId] || '').trim();
     if (!body) return;
+    const payload = {
+      body,
+      isAnonymous: Boolean(commentAnon[storyId]),
+      authorName: user?.displayName || 'Community Reader',
+    };
     try {
       await apiRequest(`/api/scams/${storyId}/comments`, {
         method: 'POST',
-        body: JSON.stringify({
-          body,
-          isAnonymous: Boolean(commentAnon[storyId]),
-          authorName: user?.displayName || 'Community Reader',
-        }),
+        body: JSON.stringify(payload),
       });
       setCommentDrafts((prev) => ({ ...prev, [storyId]: '' }));
       await loadStories();
     } catch (err) {
-      setToast(err instanceof Error ? err.message : 'Unable to add comment.');
+      if (!navigator.onLine) {
+        await enqueueOfflineMutation({
+          url: `/api/scams/${storyId}/comments`,
+          method: 'POST',
+          body: JSON.stringify(payload),
+          label: 'Scam comment',
+        });
+        setStories((prev) =>
+          prev.map((s) =>
+            s.id === storyId
+              ? {
+                  ...s,
+                  commentCount: s.commentCount + 1,
+                  comments: [
+                    ...s.comments,
+                    {
+                      id: `offline-cmt-${Date.now()}`,
+                      storyId,
+                      isAnonymous: payload.isAnonymous,
+                      authorDisplayName: payload.isAnonymous ? 'Anonymous Reader' : payload.authorName,
+                      body,
+                      createdAt: new Date().toISOString(),
+                    },
+                  ],
+                }
+              : s
+          )
+        );
+        setCommentDrafts((prev) => ({ ...prev, [storyId]: '' }));
+        setToast('Comment saved offline — will sync automatically when connected.');
+      } else {
+        setToast(err instanceof Error ? err.message : 'Unable to add comment.');
+      }
     }
+  };
+
+  const handleAddHelpline = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!hlAgency.trim() || !hlPrimary.trim()) return;
+    try {
+      await apiRequest('/api/scams/helplines', {
+        method: 'POST',
+        body: JSON.stringify({
+          country: hlCountry.trim() || 'Zambia',
+          agency: hlAgency.trim(),
+          category: hlCategory.trim(),
+          primaryNumber: hlPrimary.trim(),
+          altNumber: hlAlt.trim(),
+          ussdOrWeb: hlExtra.trim(),
+          description: hlDesc.trim(),
+        }),
+      });
+      setHlAgency('');
+      setHlPrimary('');
+      setHlAlt('');
+      setHlExtra('');
+      setHlDesc('');
+      setShowAddHelpline(false);
+      setToast('New Anti-Fraud Helpline added!');
+      await loadHelplines();
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Unable to add helpline.');
+    }
+  };
+
+  const handleShareWarning = (story: ScamStoryRecord) => {
+    const alertText =
+      `🚨 SCAM WARNING (${story.channel}): ${story.title}\n\n` +
+      `${story.storyText.slice(0, 260)}${story.storyText.length > 260 ? '...' : ''}\n\n` +
+      (story.lessonLearned ? `🛡️ How to stay safe: ${story.lessonLearned}\n\n` : '') +
+      `📞 Zambia Anti-Fraud: ZICTA 7070 | Police 991 | HQ +260 211 253 161\n` +
+      `Shared via DigiSpark Scam Shield`;
+    void navigator.clipboard?.writeText(alertText);
+    setSharedStoryId(story.id);
+    setToast('Formatted WhatsApp/SMS scam warning copied to clipboard — paste to warn your family & friends!');
+    setTimeout(() => setSharedStoryId(null), 2500);
   };
 
   const handleHideStory = async (storyId: string) => {
@@ -521,18 +646,104 @@ export const ScamAwarenessHub: React.FC<Props> = ({ user, isGuest, onEarnBonusXp
                   Tap any number on mobile to call directly, or copy it to your phone. Remember: real agents will <strong>NEVER</strong> ask for your PIN, password, or SMS OTP!
                 </p>
               </div>
-              <a
-                href="https://csa.gov.zm"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-xl border border-teal-300 bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-900 hover:bg-teal-100"
-              >
-                <ExternalLink className="h-3.5 w-3.5" /> Zambia Cyber Security Agency (csa.gov.zm)
-              </a>
+              <div className="flex flex-wrap items-center gap-2">
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAddHelpline((s) => !s)}
+                    className="inline-flex items-center gap-1 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
+                  >
+                    {showAddHelpline ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                    {showAddHelpline ? 'Close' : 'Admin: + Add Helpline'}
+                  </button>
+                )}
+                <a
+                  href="https://csa.gov.zm"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-xl border border-teal-300 bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-900 hover:bg-teal-100"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" /> Zambia Cyber Security Agency (csa.gov.zm)
+                </a>
+              </div>
             </div>
 
+            {isAdmin && showAddHelpline && (
+              <form
+                onSubmit={handleAddHelpline}
+                className="rounded-xl border border-teal-200 bg-teal-50/50 p-4 space-y-2.5"
+              >
+                <div className="text-xs font-extrabold text-teal-950">Add Official Anti-Fraud Helpline (Any Country)</div>
+                <div className="grid gap-2 md:grid-cols-3">
+                  <input
+                    value={hlCountry}
+                    onChange={(e) => setHlCountry(e.target.value)}
+                    placeholder="Country (e.g. Zambia, Kenya)"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                  />
+                  <input
+                    required
+                    value={hlAgency}
+                    onChange={(e) => setHlAgency(e.target.value)}
+                    placeholder="Agency / Bank / Mobile Network Name"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold"
+                  />
+                  <input
+                    value={hlCategory}
+                    onChange={(e) => setHlCategory(e.target.value)}
+                    placeholder="Category (e.g. Bank Fraud Line)"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                  />
+                  <input
+                    required
+                    value={hlPrimary}
+                    onChange={(e) => setHlPrimary(e.target.value)}
+                    placeholder="Primary Short Code or Phone"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono"
+                  />
+                  <input
+                    value={hlAlt}
+                    onChange={(e) => setHlAlt(e.target.value)}
+                    placeholder="Alt Direct Phone (optional)"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono"
+                  />
+                  <input
+                    value={hlExtra}
+                    onChange={(e) => setHlExtra(e.target.value)}
+                    placeholder="USSD / Email / WhatsApp (optional)"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                  />
+                </div>
+                <input
+                  value={hlDesc}
+                  onChange={(e) => setHlDesc(e.target.value)}
+                  placeholder="Short guidance on when to call this number..."
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                />
+                <button
+                  type="submit"
+                  className="rounded-lg bg-teal-700 px-4 py-1.5 text-xs font-extrabold text-white hover:bg-teal-800"
+                >
+                  Save Helpline
+                </button>
+              </form>
+            )}
+
             <div className="grid gap-3 md:grid-cols-2">
-              {ANTI_FRAUD_HELPLINES.map((hl) => (
+              {(helplines.length > 0
+                ? helplines.map((h) => ({
+                    id: h.id,
+                    agency: `${h.agency} (${h.country})`,
+                    category: h.category,
+                    primaryNumber: h.primaryNumber,
+                    dialHref: `tel:${h.primaryNumber.replace(/[^+\d*#]/g, '')}`,
+                    altNumber: h.altNumber || undefined,
+                    altDialHref: h.altNumber ? `tel:${h.altNumber.replace(/[^+\d*#]/g, '')}` : undefined,
+                    ussdOrWeb: h.ussdOrWeb || undefined,
+                    description: h.description,
+                  }))
+                : ANTI_FRAUD_HELPLINES
+              ).map((hl) => (
                 <div
                   key={hl.id}
                   className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3"
@@ -978,6 +1189,22 @@ export const ScamAwarenessHub: React.FC<Props> = ({ user, isGuest, onEarnBonusXp
                     className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
                   >
                     <MessageSquare className="h-4 w-4" /> Comments ({story.commentCount}/{story.commentLimit})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleShareWarning(story)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-900 hover:bg-teal-100"
+                    title="Copy a formatted scam alert to share on WhatsApp or SMS"
+                  >
+                    {sharedStoryId === story.id ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-600" /> Alert Copied!
+                      </>
+                    ) : (
+                      <>
+                        <Share2 className="h-3.5 w-3.5" /> Share Alert
+                      </>
+                    )}
                   </button>
                 </div>
                 {limitReached && (

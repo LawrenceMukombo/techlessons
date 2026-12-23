@@ -1082,6 +1082,7 @@ export default function App() {
               <WelcomeLiveBanner
                 user={user}
                 isGuest={isGuest}
+                locale={locale}
                 onlineUsers={onlineUsers}
                 availability={availability}
                 onToggleAvailability={handleToggleAvailability}

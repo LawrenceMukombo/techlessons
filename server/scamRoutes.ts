@@ -3,6 +3,7 @@ import express, { type NextFunction, type Request, type Response, type Router } 
 import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
 import type {
+  AntiFraudHelplineRecord,
   ScamCategoryId,
   ScamCommentRecord,
   ScamCustomGameRecord,
@@ -100,6 +101,28 @@ export function createScamRouter({ db, requireAuth, requireRole }: ScamRouterDep
   const fail = (res: Response, status: number, message: string, code: string) =>
     res.status(status).json({ success: false, message, code });
 
+  // Public anti-spam IP rate limiter for open guest story & comment submission
+  const scamBuckets = new Map<string, { count: number; resetAt: number }>();
+  const scamRateLimit = (maxCount: number, bucketKey: string) => (req: Request, res: Response, next: NextFunction) => {
+    const key = `${bucketKey}:${req.ip || 'local'}`;
+    const now = Date.now();
+    if (scamBuckets.size > 500) {
+      for (const [k, v] of scamBuckets) {
+        if (now > v.resetAt) scamBuckets.delete(k);
+      }
+    }
+    const b = scamBuckets.get(key);
+    if (!b || now > b.resetAt) {
+      scamBuckets.set(key, { count: 1, resetAt: now + 15 * 60 * 1000 });
+      return next();
+    }
+    b.count += 1;
+    if (b.count > maxCount) {
+      return fail(res, 429, 'Too many submissions in a short time. Please wait a few minutes.', 'RATE_LIMITED');
+    }
+    next();
+  };
+
   // List categorized scam awareness stories + comments (publicly readable so everyone learns)
   router.get('/api/scams', (req, res) => {
     const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
@@ -191,7 +214,7 @@ export function createScamRouter({ db, requireAuth, requireRole }: ScamRouterDep
   });
 
   // Share a "How I Was Scammed" experience (anyone — guest or signed-in, anonymous or named, typed or voice)
-  router.post('/api/scams', async (req: ScamAuthedRequest, res) => {
+  router.post('/api/scams', scamRateLimit(15, 'post'), async (req: ScamAuthedRequest, res) => {
     const parsed = z
       .object({
         category: z.enum(VALID_CATEGORIES),
@@ -277,7 +300,7 @@ export function createScamRouter({ db, requireAuth, requireRole }: ScamRouterDep
   });
 
   // Add a comment (strictly capped at 10 comments maximum per story!)
-  router.post('/api/scams/:id/comments', (req: ScamAuthedRequest, res) => {
+  router.post('/api/scams/:id/comments', scamRateLimit(45, 'comment'), (req: ScamAuthedRequest, res) => {
     const storyId = paramStr(req.params.id);
     const parsed = z
       .object({
@@ -441,6 +464,85 @@ export function createScamRouter({ db, requireAuth, requireRole }: ScamRouterDep
       );
       logAudit(db, req.user!, 'SCAM_GAME_ARCHIVED', 'scam_custom_game', id, exists.title);
       return ok(res, { id, status: 'archived' }, 'Custom scam game archived.');
+    }
+  );
+
+  // =========================================================================
+  // MULTI-COUNTRY ANTI-FRAUD HELPLINES (PUBLIC READ, ADMIN CREATE/ARCHIVE)
+  // =========================================================================
+  router.get('/api/scams/helplines', (_req, res) => {
+    const rows = db
+      .prepare("SELECT * FROM anti_fraud_helplines WHERE status = 'published' ORDER BY country ASC, created_at ASC")
+      .all() as Array<Record<string, unknown>>;
+    const helplines: AntiFraudHelplineRecord[] = rows.map((r) => ({
+      id: String(r.id),
+      country: String(r.country || 'Zambia'),
+      agency: String(r.agency),
+      category: String(r.category),
+      primaryNumber: String(r.primary_number),
+      altNumber: String(r.alt_number || ''),
+      ussdOrWeb: String(r.ussd_or_web || ''),
+      description: String(r.description || ''),
+      status: String(r.status) === 'archived' ? 'archived' : 'published',
+      createdAt: String(r.created_at),
+    }));
+    return ok(res, { helplines });
+  });
+
+  router.post(
+    '/api/scams/helplines',
+    requireAuth,
+    requireRole(['admin']),
+    (req: ScamAuthedRequest, res) => {
+      const parsed = z
+        .object({
+          country: z.string().trim().min(2).max(60).default('Zambia'),
+          agency: z.string().trim().min(3).max(160),
+          category: z.string().trim().min(2).max(80).default('National Cybercrime & Police'),
+          primaryNumber: z.string().trim().min(3).max(40),
+          altNumber: z.string().trim().max(40).default(''),
+          ussdOrWeb: z.string().trim().max(200).default(''),
+          description: z.string().trim().max(400).default(''),
+        })
+        .safeParse(req.body);
+      if (!parsed.success) {
+        return fail(res, 400, 'Please enter the agency name and phone number.', 'VALIDATION_ERROR');
+      }
+      const id = `hl-${crypto.randomUUID().slice(0, 10)}`;
+      const now = new Date().toISOString();
+      db.prepare(
+        `INSERT INTO anti_fraud_helplines
+         (id, country, agency, category, primary_number, alt_number, ussd_or_web, description, status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'published', ?)`
+      ).run(
+        id,
+        parsed.data.country,
+        parsed.data.agency,
+        parsed.data.category,
+        parsed.data.primaryNumber,
+        parsed.data.altNumber,
+        parsed.data.ussdOrWeb,
+        parsed.data.description,
+        now
+      );
+      logAudit(db, req.user!, 'HELPLINE_ADDED', 'anti_fraud_helpline', id, `${parsed.data.country}: ${parsed.data.agency}`);
+      return ok(res, { id, agency: parsed.data.agency }, 'Anti-fraud helpline added!', 201);
+    }
+  );
+
+  router.delete(
+    '/api/scams/helplines/:id',
+    requireAuth,
+    requireRole(['admin']),
+    (req: ScamAuthedRequest, res) => {
+      const id = paramStr(req.params.id);
+      const exists = db.prepare('SELECT id, agency FROM anti_fraud_helplines WHERE id = ?').get(id) as
+        | { id: string; agency: string }
+        | undefined;
+      if (!exists) return fail(res, 404, 'Helpline not found.', 'NOT_FOUND');
+      db.prepare("UPDATE anti_fraud_helplines SET status = 'archived' WHERE id = ?").run(id);
+      logAudit(db, req.user!, 'HELPLINE_ARCHIVED', 'anti_fraud_helpline', id, exists.agency);
+      return ok(res, { id, status: 'archived' }, 'Helpline archived.');
     }
   );
 

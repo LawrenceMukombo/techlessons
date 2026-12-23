@@ -445,4 +445,67 @@ export function seedScamStories(db: DatabaseSync): void {
       insertComment.run(c.id, s.id, c.isAnonymous ? 1 : 0, c.author, c.body, s.createdAt);
     }
   }
+
+  // Seed verified Zambia Anti-Fraud & Cybercrime Helplines (INSERT OR IGNORE)
+  const insertHelpline = db.prepare(
+    `INSERT OR IGNORE INTO anti_fraud_helplines
+     (id, country, agency, category, primary_number, alt_number, ussd_or_web, description, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'published', ?)`
+  );
+  const defaultHelplines = [
+    [
+      'hl-zicta',
+      'Zambia',
+      'ZICTA — Cybercrime & Scam Reporting (Toll-Free)',
+      'National Cybercrime & Police',
+      '7070',
+      '+260 211 378 200',
+      'Dial *707# to report/block scam numbers • info@zicta.zm',
+      'Official Zambia ICT regulator toll-free line for mobile scams, SIM swaps, phishing SMS, and online fraud.',
+    ],
+    [
+      'hl-police-emerg',
+      'Zambia',
+      'Zambia Police — Emergency & Anti-Fraud Unit',
+      'National Cybercrime & Police',
+      '991',
+      '+260 211 253 161',
+      'General Emergency: 999 • antifrauds.lusaka@zambiapolice.org.zm',
+      'Call 991/999 for urgent emergencies or +260 211 253 161 for the Police Headquarters Anti-Fraud & Cyber Crime Unit.',
+    ],
+    [
+      'hl-airtel',
+      'Zambia',
+      'Airtel Money Zambia — Fraud & Account Freeze',
+      'Mobile Money Fraud Lines',
+      '111',
+      '+260 977 770 097',
+      'AirtelCustomerServices@zm.airtel.com',
+      'Call immediately to freeze a compromised Airtel Money wallet, report a wrong transfer trick, or block a SIM swap.',
+    ],
+    [
+      'hl-mtn',
+      'Zambia',
+      'MTN MoMo Zambia — Fraud & Customer Care',
+      'Mobile Money Fraud Lines',
+      '215',
+      '+260 966 750 750',
+      'Alt short code: 303 • MoMoSupport.ZM@mtn.com',
+      'Report suspected MTN MoMo fraud, unauthorized withdrawals, or spoofed deposit SMS messages right away.',
+    ],
+    [
+      'hl-zamtel',
+      'Zambia',
+      'Zamtel Money — Fraud & Support Line',
+      'Mobile Money Fraud Lines',
+      '111',
+      '+260 211 333 152',
+      'WhatsApp Support: +260 956 200 000',
+      'Contact Zamtel support immediately to secure your Zamtel Money wallet or report scam calls.',
+    ],
+  ];
+  const nowIso = new Date().toISOString();
+  for (const h of defaultHelplines) {
+    insertHelpline.run(h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], nowIso);
+  }
 }

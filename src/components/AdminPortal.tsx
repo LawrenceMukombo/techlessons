@@ -16,7 +16,7 @@ import {
   ChevronDown,
   ChevronRight,
 } from 'lucide-react';
-import { apiRequest } from '../lib/api';
+import { apiRequest, getStoredToken } from '../lib/api';
 import { AdminMetricsDrilldown } from './AdminMetricsDrilldown';
 import type {
   AuditLogRecord,
@@ -1410,6 +1410,41 @@ export const AdminPortal: React.FC<Props> = ({ activeTab, modules, onContentMuta
       {/* TAB 4: PLATFORM SETTINGS & AUDIT LOG */}
       {activeTab === 'settings' && (
         <div className="space-y-6">
+          <div className="hc-surface flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-teal-200 bg-white p-6 shadow-sm">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">Safe Platform Data Backup (JSON)</h2>
+              <p className="text-xs text-slate-600">
+                Download a non-destructive JSON backup of modules, lessons, schools, classes, scam stories, custom scam games, helplines, and certificates (excludes passwords &amp; secrets).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const token = getStoredToken();
+                  const res = await fetch('/api/admin/backup-export', {
+                    headers: token ? { Authorization: `Bearer ${token}` } : {},
+                  });
+                  if (!res.ok) throw new Error('Backup export failed.');
+                  const blob = await res.blob();
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `digispark-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  setToast('Platform JSON backup downloaded!');
+                  await loadGovernance();
+                } catch {
+                  setToast('Could not download backup right now.');
+                }
+              }}
+              className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-extrabold text-white hover:bg-teal-800"
+            >
+              Download Platform Backup (.json)
+            </button>
+          </div>
+
           <div className="hc-surface rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-3">
             <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
               <FileClock className="h-5 w-5 text-teal-700" /> Administrative Audit Log

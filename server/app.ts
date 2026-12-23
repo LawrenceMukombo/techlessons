@@ -135,6 +135,8 @@ const lessonPayloadSchema = z.object({
 
 export function createApp(db: DatabaseSync): express.Express {
   const app = express();
+  // Trust Nginx reverse proxy on VPS so req.ip reflects real client IPs for rate limiting
+  app.set('trust proxy', 1);
 
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -142,7 +144,7 @@ export function createApp(db: DatabaseSync): express.Express {
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; img-src 'self' https: data:; media-src 'self' https: blob:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline';"
+      "default-src 'self'; img-src 'self' https: data:; media-src 'self' https: blob:; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline';"
     );
     next();
   });
@@ -153,12 +155,17 @@ export function createApp(db: DatabaseSync): express.Express {
     app.use('/media', express.static(mediaDir));
   }
 
-  // Simple in-memory rate limiter for auth endpoints
+  // Simple in-memory rate limiter for auth endpoints (with periodic cleanup)
   const authBuckets = new Map<string, { count: number; resetAt: number }>();
   const authRateLimit = (req: Request, res: Response, next: NextFunction) => {
     const ip = req.ip || 'local';
     const maxAttempts = process.env.ICT_AUTH_RATE_LIMIT ? Number(process.env.ICT_AUTH_RATE_LIMIT) : 60;
     const now = Date.now();
+    if (authBuckets.size > 500) {
+      for (const [k, v] of authBuckets) {
+        if (now > v.resetAt) authBuckets.delete(k);
+      }
+    }
     const bucket = authBuckets.get(ip);
     if (!bucket || now > bucket.resetAt) {
       authBuckets.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });

@@ -24,7 +24,7 @@ const LEVELS = [
   { level: 3, title: 'File Organizer', minXp: 600 },
   { level: 4, title: 'Keyboard Crafter', minXp: 1100 },
   { level: 5, title: 'Cyber Guardian', minXp: 1800 },
-  { level: 6, title: 'ICT Foundations Champion', minXp: 2600 },
+  { level: 6, title: 'DigiSpark Champion', minXp: 2600 },
 ];
 
 export function computeGamificationStats(

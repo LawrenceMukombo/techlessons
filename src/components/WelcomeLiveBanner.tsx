@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Clock, Calendar, Users, MessageSquarePlus, Sparkles } from 'lucide-react';
-import type { OnlineUserItem, UserProfile } from '../../shared/types';
+import type { AppLocale, OnlineUserItem, UserProfile } from '../../shared/types';
+import { getLocalePack } from '../i18n/translations';
 
 interface Props {
   user: UserProfile | null;
   isGuest: boolean;
+  locale?: AppLocale;
   onlineUsers: OnlineUserItem[];
   availability: 'available' | 'focus';
   onToggleAvailability: () => void;
@@ -17,15 +19,17 @@ function getInitials(name: string): string {
   return ((parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase() || 'DS';
 }
 
-function getGreeting(hour: number): string {
-  if (hour < 12) return 'Good Morning';
-  if (hour < 17) return 'Good Afternoon';
-  return 'Good Evening';
+function getGreeting(hour: number, locale: AppLocale): string {
+  const pack = getLocalePack(locale);
+  if (hour < 12) return pack.greetingMorning;
+  if (hour < 17) return pack.greetingAfternoon;
+  return pack.greetingEvening;
 }
 
 export const WelcomeLiveBanner: React.FC<Props> = ({
   user,
   isGuest,
+  locale = 'en',
   onlineUsers,
   availability,
   onToggleAvailability,
@@ -53,7 +57,7 @@ export const WelcomeLiveBanner: React.FC<Props> = ({
   });
 
   const displayName = isGuest ? 'Guest Learner' : user?.displayName || 'Learner';
-  const greeting = getGreeting(now.getHours());
+  const greeting = getGreeting(now.getHours(), locale);
   const onlineCount = Math.max(isGuest ? 1 : 0, onlineUsers.length);
 
   return (

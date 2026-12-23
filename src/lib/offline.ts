@@ -301,6 +301,7 @@ export async function prepareFullOfflinePack(
     '/api/lessons',
     '/api/scams?sort=recent',
     '/api/scams/games',
+    '/api/scams/helplines',
     ...(token
       ? [
           '/api/auth/me',

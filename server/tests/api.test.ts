@@ -857,4 +857,43 @@ test('How I Was Scammed hub: 18 seeded categorized scams, anonymous/named postin
     headers: { Authorization: `Bearer ${adminToken}` },
   });
   assert.equal(archived.status, 200);
+
+  // 7. Multi-country Anti-Fraud Helplines (5 seeded Zambia lines + Admin add/archive)
+  const hlList = await req('/api/scams/helplines');
+  assert.equal(hlList.status, 200);
+  assert.ok(hlList.body.data.helplines.length >= 5);
+
+  const hlCreated = await req('/api/scams/helplines', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({
+      country: 'Kenya',
+      agency: 'National KE-CIRT/CC Cybercrime',
+      category: 'National Cybercrime & Police',
+      primaryNumber: '+254 703 042 700',
+      description: 'Official Kenya cybercrime reporting line.',
+    }),
+  });
+  assert.equal(hlCreated.status, 201);
+
+  const hlArch = await req(`/api/scams/helplines/${hlCreated.body.data.id}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  assert.equal(hlArch.status, 200);
+
+  // 8. Admin Safe Platform Backup Export + Self-Service Change Password
+  const backupRes = await req('/api/admin/backup-export', {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  assert.equal(backupRes.status, 200);
+  assert.equal(backupRes.body.platform, 'DigiSpark');
+  assert.ok(backupRes.body.counts.lessons >= 51);
+
+  const pwdRes = await req('/api/auth/change-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${teacherLogin.body.data.token}` },
+    body: JSON.stringify({ currentPassword: 'TeacherPassword123!', newPassword: 'TeacherNewPass456!' }),
+  });
+  assert.equal(pwdRes.status, 200);
 });

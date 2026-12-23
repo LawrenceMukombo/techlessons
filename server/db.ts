@@ -423,6 +423,19 @@ export function initSchema(db: DatabaseSync): void {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS anti_fraud_helplines (
+      id TEXT PRIMARY KEY,
+      country TEXT NOT NULL DEFAULT 'Zambia',
+      agency TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'National Cybercrime & Police',
+      primary_number TEXT NOT NULL,
+      alt_number TEXT NOT NULL DEFAULT '',
+      ussd_or_web TEXT NOT NULL DEFAULT '',
+      description TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('published', 'archived')),
+      created_at TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_scam_stories_cat ON scam_stories(category, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_scam_comments_story ON scam_story_comments(story_id, created_at ASC);
     CREATE INDEX IF NOT EXISTS idx_scam_games_status ON scam_custom_games(status, created_at DESC);

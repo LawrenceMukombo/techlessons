@@ -139,6 +139,8 @@ export const LearnerPortal: React.FC<Props> = ({
   const [certEditName, setCertEditName] = useState('');
   const [feedback, setFeedback] = useState('');
   const [inspectCert, setInspectCert] = useState<CertificateRecord | null>(null);
+  const [currentPwd, setCurrentPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
 
   const completedCount = Object.values(progressMap).filter((p) => p.completed).length;
   const masteredCount = Object.values(progressMap).filter((p) => p.mastered).length;
@@ -577,11 +579,20 @@ export const LearnerPortal: React.FC<Props> = ({
       {activeTab === 'achievements' && (
         <div className="space-y-6">
           <div className="hc-surface rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
-            <div>
-              <h2 className="text-lg font-extrabold text-slate-900">Your Badges</h2>
-              <p className="text-xs text-slate-600">
-                Transparent Mastery Rule: Complete the hands-on simulation AND score {MASTERY_THRESHOLD_PERCENT}%+ on a lesson quiz.
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-extrabold text-slate-900">Your Badges &amp; Digital Skills Portfolio</h2>
+                <p className="text-xs text-slate-600">
+                  Transparent Mastery Rule: Complete the hands-on simulation AND score {MASTERY_THRESHOLD_PERCENT}%+ on a lesson quiz.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="no-print inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50 px-3.5 py-2 text-xs font-bold text-teal-900 hover:bg-teal-100"
+              >
+                <Printer className="h-4 w-4" /> Print Skills Portfolio
+              </button>
             </div>
             {badges.length === 0 ? (
               <p className="text-sm text-slate-500">Complete your first lesson to earn your First Digital Step badge!</p>
@@ -748,6 +759,58 @@ export const LearnerPortal: React.FC<Props> = ({
       {/* PROFILE, CLASS JOIN, PRIVACY & SAFETY REPORTING */}
       {activeTab === 'profile' && (
         <div className="grid gap-6 lg:grid-cols-2">
+          {!isGuest && user && (
+            <div className="hc-surface rounded-2xl border border-teal-200 bg-white p-6 shadow-sm space-y-3 lg:col-span-2">
+              <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+                <Lock className="h-5 w-5 text-teal-700" /> Account Security — Change Password
+              </h2>
+              <p className="text-xs text-slate-600">
+                Keep your DigiSpark account secure by updating default or older passwords to a strong passphrase (8+ characters).
+              </p>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  try {
+                    const res = await apiRequest('/api/auth/change-password', {
+                      method: 'POST',
+                      body: JSON.stringify({ currentPassword: currentPwd, newPassword: newPwd }),
+                    });
+                    setCurrentPwd('');
+                    setNewPwd('');
+                    setFeedback(res.message);
+                  } catch (err) {
+                    setFeedback(err instanceof Error ? err.message : 'Unable to update password.');
+                  }
+                }}
+                className="flex flex-wrap gap-2"
+              >
+                <input
+                  type="password"
+                  required
+                  value={currentPwd}
+                  onChange={(e) => setCurrentPwd(e.target.value)}
+                  placeholder="Current password"
+                  className="min-w-[180px] flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                />
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newPwd}
+                  onChange={(e) => setNewPwd(e.target.value)}
+                  placeholder="New strong password (8+ chars)"
+                  className="min-w-[200px] flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                />
+                <button
+                  type="submit"
+                  className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-extrabold text-white hover:bg-teal-800"
+                >
+                  Update Password
+                </button>
+              </form>
+            </div>
+          )}
+
           <div className="hc-surface rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
             <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
               <UserPlus className="h-5 w-5 text-teal-700" /> Join a Teacher’s Class

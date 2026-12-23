@@ -485,5 +485,18 @@ export interface ScamCustomGameRecord {
   updatedAt: string;
 }
 
+export interface AntiFraudHelplineRecord {
+  id: string;
+  country: string;
+  agency: string;
+  category: string;
+  primaryNumber: string;
+  altNumber: string;
+  ussdOrWeb: string;
+  description: string;
+  status: 'published' | 'archived';
+  createdAt: string;
+}
+
 export const MASTERY_THRESHOLD_PERCENT = 80;
 export const CONSENT_NOTICE_VERSION = 'zm-pilot-notice-v1.0';

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import bcrypt from 'bcryptjs';
 import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
@@ -1021,6 +1022,104 @@ export function createPremiumRouter({ db, requireAuth, requireActiveProfile, req
     );
     return ok(res, { weeklyGoalMinutes: parsed.data.weeklyGoalMinutes }, 'Weekly study goal updated.');
   });
+
+  // =========================================================================
+  // 9. SELF-SERVICE CHANGE PASSWORD & ADMIN/TEACHER PASSWORD RESET
+  // =========================================================================
+  router.post('/api/auth/change-password', requireAuth, (req: PremiumAuthedRequest, res) => {
+    const parsed = z
+      .object({
+        currentPassword: z.string().min(1),
+        newPassword: z.string().min(8, 'New password must be at least 8 characters').max(128),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      return fail(res, 400, parsed.error.issues[0]?.message || 'Invalid password input.', 'VALIDATION_ERROR');
+    }
+    const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user!.id) as
+      | { password_hash: string }
+      | undefined;
+    if (!row || !bcrypt.compareSync(parsed.data.currentPassword, row.password_hash)) {
+      return fail(res, 400, 'Current password is incorrect.', 'INVALID_PASSWORD');
+    }
+    const nextHash = bcrypt.hashSync(parsed.data.newPassword, 10);
+    db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(
+      nextHash,
+      new Date().toISOString(),
+      req.user!.id
+    );
+    logAudit(db, req.user!, 'PASSWORD_CHANGED', 'user', req.user!.id, 'User updated own password');
+    return ok(res, { changed: true }, 'Password updated successfully.');
+  });
+
+  router.post(
+    '/api/admin/users/:id/reset-password',
+    requireAuth,
+    requireRole(['admin', 'teacher']),
+    (req: PremiumAuthedRequest, res) => {
+      const targetId = paramStr(req.params.id);
+      const parsed = z.object({ newPassword: z.string().min(8).max(128) }).safeParse(req.body);
+      if (!parsed.success) {
+        return fail(res, 400, 'New password must be at least 8 characters.', 'VALIDATION_ERROR');
+      }
+      const target = db.prepare('SELECT id, username, role FROM users WHERE id = ?').get(targetId) as
+        | { id: string; username: string; role: string }
+        | undefined;
+      if (!target) return fail(res, 404, 'User not found.', 'NOT_FOUND');
+      if (req.user!.role === 'teacher' && target.role !== 'learner') {
+        return fail(res, 403, 'Teachers can only reset learner passwords.', 'FORBIDDEN');
+      }
+      const nextHash = bcrypt.hashSync(parsed.data.newPassword, 10);
+      db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(
+        nextHash,
+        new Date().toISOString(),
+        targetId
+      );
+      logAudit(db, req.user!, 'PASSWORD_RESET_BY_STAFF', 'user', targetId, `Reset password for @${target.username}`);
+      return ok(res, { userId: targetId, username: target.username }, `Password reset for @${target.username}.`);
+    }
+  );
+
+  // =========================================================================
+  // 10. ADMIN SAFE NON-SECRET PLATFORM BACKUP EXPORT (JSON)
+  // =========================================================================
+  router.get(
+    '/api/admin/backup-export',
+    requireAuth,
+    requireRole(['admin']),
+    (req: PremiumAuthedRequest, res) => {
+      const snapshot = {
+        exportedAt: new Date().toISOString(),
+        exportedBy: req.user!.username,
+        platform: 'DigiSpark',
+        counts: {
+          modules: (db.prepare('SELECT COUNT(*) AS c FROM modules').get() as { c: number }).c,
+          lessons: (db.prepare('SELECT COUNT(*) AS c FROM lessons').get() as { c: number }).c,
+          users: (db.prepare('SELECT COUNT(*) AS c FROM users').get() as { c: number }).c,
+          scamStories: (db.prepare('SELECT COUNT(*) AS c FROM scam_stories').get() as { c: number }).c,
+          customScamGames: (db.prepare('SELECT COUNT(*) AS c FROM scam_custom_games').get() as { c: number }).c,
+          helplines: (db.prepare('SELECT COUNT(*) AS c FROM anti_fraud_helplines').get() as { c: number }).c,
+          scormPackages: (db.prepare('SELECT COUNT(*) AS c FROM scorm_packages').get() as { c: number }).c,
+        },
+        modules: db.prepare('SELECT * FROM modules ORDER BY sort_order ASC').all(),
+        lessons: db.prepare('SELECT id, module_id, slug, title, summary, status, version, updated_at FROM lessons').all(),
+        schools: db.prepare('SELECT * FROM schools').all(),
+        classes: db.prepare('SELECT * FROM classes').all(),
+        scamStories: db.prepare('SELECT * FROM scam_stories ORDER BY created_at DESC').all(),
+        scamComments: db.prepare('SELECT * FROM scam_story_comments ORDER BY created_at ASC').all(),
+        customScamGames: db.prepare('SELECT * FROM scam_custom_games ORDER BY created_at DESC').all(),
+        helplines: db.prepare('SELECT * FROM anti_fraud_helplines ORDER BY country ASC').all(),
+        certificates: db.prepare('SELECT * FROM certificates ORDER BY issued_at DESC').all(),
+      };
+      logAudit(db, req.user!, 'BACKUP_EXPORTED', 'system', 'digispark', 'Downloaded JSON platform backup');
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="digispark-backup-${new Date().toISOString().slice(0, 10)}.json"`
+      );
+      return res.send(JSON.stringify(snapshot, null, 2));
+    }
+  );
 
   return router;
 }
