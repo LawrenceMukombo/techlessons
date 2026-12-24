@@ -78,7 +78,7 @@ const PATH_CARDS: Array<{
     title: 'Explore',
     audience: 'Suggested: Ages 8–11',
     desc: 'Visual guidance, playful analogies, and fun game missions.',
-    spotlight: 'Playful missions, visual pictures, and step-by-step basics first — all 10 modules remain open anytime!',
+    spotlight: 'Playful missions, visual pictures, and step-by-step basics first — all 11 modules remain open anytime!',
     priorityModules: ['mod-gamified-missions', 'mod-computer-basics', 'mod-keyboard-typing', 'mod-files-folders', 'mod-internet-safety'],
   },
   {
@@ -103,7 +103,7 @@ const PATH_CARDS: Array<{
     audience: 'Suggested: Adult Beginners',
     desc: 'Respectful, self-paced everyday life and workplace digital skills.',
     spotlight: 'Practical device confidence, scam & mobile-money safety, polite email, and everyday budgeting prioritized first.',
-    priorityModules: ['mod-computer-basics', 'mod-digital-technology', 'mod-internet-safety', 'mod-email-etiquette', 'mod-spreadsheets-data'],
+    priorityModules: ['mod-mobile-devices-az', 'mod-computer-basics', 'mod-digital-technology', 'mod-internet-safety', 'mod-email-etiquette', 'mod-spreadsheets-data'],
   },
 ];
 

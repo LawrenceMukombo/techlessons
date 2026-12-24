@@ -35,11 +35,11 @@ test.after(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
-test('Module-by-Module Functional, Simulation Logic, Quiz Integrity, Media & Compliance Audit (All 10 Modules / 51 Lessons)', async () => {
+test('Module-by-Module Functional, Simulation Logic, Quiz Integrity, Media & Compliance Audit (All 11 Modules / 57 Lessons)', async () => {
   const modsRes = await req('/api/modules');
   assert.equal(modsRes.status, 200);
   const modules: ModuleItem[] = modsRes.body.data.modules;
-  assert.equal(modules.length, 10, 'Expected 10 seeded modules');
+  assert.equal(modules.length, 11, 'Expected 11 seeded modules');
 
   const swContent = fs.readFileSync(path.join(process.cwd(), 'public', 'sw.js'), 'utf8');
   const seenLessonIds = new Set<string>();
@@ -63,7 +63,8 @@ test('Module-by-Module Functional, Simulation Logic, Quiz Integrity, Media & Com
     const lesRes = await req(`/api/lessons?moduleId=${mod.id}`);
     assert.equal(lesRes.status, 200);
     const lessons: LessonItem[] = lesRes.body.data.lessons;
-    const expectedLessonCount = mod.id === 'mod-digital-technology' ? 6 : 5;
+    const expectedLessonCount =
+      mod.id === 'mod-digital-technology' || mod.id === 'mod-mobile-devices-az' ? 6 : 5;
     assert.equal(lessons.length, expectedLessonCount, `Module ${mod.title} should have ${expectedLessonCount} lessons, found ${lessons.length}`);
 
     for (const lesson of lessons) {
@@ -165,5 +166,5 @@ test('Module-by-Module Functional, Simulation Logic, Quiz Integrity, Media & Com
     assert.equal(sub.body.data.mastered, true, `Mastery rule failed for ${first.id}`);
   }
 
-  assert.equal(seenLessonIds.size, 51, 'Expected exactly 51 unique lessons verified');
+  assert.equal(seenLessonIds.size, 57, 'Expected exactly 57 unique lessons verified');
 });

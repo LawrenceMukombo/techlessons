@@ -20,6 +20,7 @@ const STATIC_SHELL_ASSETS = [
   '/media/mod-computational-mobile.jpg',
   '/media/mod-gamified-missions.jpg',
   '/media/mod-digital-technology.jpg',
+  '/media/mod-mobile-devices-az.jpg',
 ];
 
 const CACHEABLE_API_PREFIXES = [
