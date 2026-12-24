@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ShieldCheck, UserCheck, AlertCircle, BookOpen } from 'lucide-react';
+import { ShieldCheck, UserCheck, AlertCircle, BookOpen, WifiOff, ShieldAlert, Package, Sparkles } from 'lucide-react';
 import { apiRequest, setStoredToken } from '../lib/api';
 import type { LearningPathId, UserProfile } from '../../shared/types';
 import { BrandLogo } from './BrandLogo';
@@ -91,51 +91,77 @@ export const AuthView: React.FC<Props> = ({ onAuthenticated, onEnterGuestMode })
     <div className="min-h-screen bg-gradient-to-br from-teal-50 via-slate-50 to-amber-50 px-4 py-8">
       <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-12">
         {/* Left Hero Column */}
-        <div className="flex flex-col justify-center space-y-6 lg:col-span-6">
-          <BrandLogo size="lg" subtitle="Digital Skills & Technology Learning" />
+        <div className="flex flex-col justify-center space-y-5 lg:col-span-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <BrandLogo size="lg" subtitle="100% Offline-First Digital Skills Platform" />
+          </div>
 
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-            Build real-world digital confidence, one practical lesson at a time.
+          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl leading-tight">
+            Master practical digital skills, bust scams, and learn <span className="text-teal-700">100% offline</span>.
           </h1>
 
-          <p className="text-base leading-relaxed text-slate-700">
-            Interactive, offline-capable digital skills for ages 8–18 and adult learners. Master devices, files, typing, online safety, spreadsheets, email, coding logic, and modern digital technology.
+          <p className="text-sm sm:text-base leading-relaxed text-slate-700">
+            Built for ages 8–18, families, schools, and adult learners. Explore <strong>12 modules &amp; 62 interactive lessons</strong>—from Computer Basics and <strong>Mobile Devices A–Z</strong> to Spreadsheets, Digital Technology, E-Services &amp; Careers, SCORM courses, and community Scam Awareness.
           </p>
+
+          <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
+            {['12 Modules • 62 Lessons', 'Mobile Devices A–Z', 'Scam Buster Games', '100% Offline PWA', 'SCORM 1.2 & 2004', '6 Languages'].map((tag) => (
+              <span key={tag} className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-white px-2.5 py-1 text-teal-900 shadow-2xs">
+                <Sparkles className="h-3 w-3 text-amber-500" /> {tag}
+              </span>
+            ))}
+          </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="hc-surface rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="mb-1 flex items-center gap-2 font-bold text-teal-800">
-                <BookOpen className="h-4 w-4" /> 51 Interactive Lessons
+                <BookOpen className="h-4 w-4" /> 62 Interactive Lessons
               </div>
               <p className="text-xs text-slate-600">
-                10 comprehensive modules with hands-on labs, natural African narration, game missions, and offline packs.
+                Moodle-style Course Index, hands-on simulations, natural African narration, Sparky Study Coach &amp; QR certificates.
+              </p>
+            </div>
+            <div className="hc-surface rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="mb-1 flex items-center gap-2 font-bold text-rose-800">
+                <ShieldAlert className="h-4 w-4" /> Scam Shield &amp; Helplines
+              </div>
+              <p className="text-xs text-slate-600">
+                Zero-stigma "How I Was Scammed" stories, voice notes, 3 Scam Buster games &amp; official tap-to-call Anti-Fraud numbers.
+              </p>
+            </div>
+            <div className="hc-surface rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="mb-1 flex items-center gap-2 font-bold text-indigo-800">
+                <WifiOff className="h-4 w-4" /> 100% Offline-Ready
+              </div>
+              <p className="text-xs text-slate-600">
+                Works without internet on phones, tablets, and lab PCs—install as an app and auto-sync progress when back online.
               </p>
             </div>
             <div className="hc-surface rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="mb-1 flex items-center gap-2 font-bold text-emerald-800">
-                <ShieldCheck className="h-4 w-4" /> Safe & Accessible
+                <Package className="h-4 w-4" /> SCORM &amp; Safe Classrooms
               </div>
               <p className="text-xs text-slate-600">
-                No public chat, no ads, no public profiles, and built-in guardian consent verification for under-18 learners.
+                SCORM 1.2/2004 player, Project Sandboxes, Live Classroom Mode, Guardian Portal &amp; under-18 consent safety.
               </p>
             </div>
           </div>
 
           {/* Non-personal Offline Classroom Guest Mode */}
-          <div className="hc-surface rounded-xl border border-teal-200 bg-teal-50/70 p-4">
+          <div className="hc-surface rounded-xl border-2 border-teal-200 bg-teal-50/80 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-bold text-teal-950">Learning on a Shared Device?</h2>
+                <h2 className="text-sm font-extrabold text-teal-950">Try Instantly — No Account Needed!</h2>
                 <p className="text-xs text-teal-900">
-                  Start immediately in Classroom Guest Mode — no account required and no personal data stored.
+                  Launch Offline Classroom Guest Mode right away to explore all 62 lessons, simulators &amp; Scam Buster games.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={onEnterGuestMode}
-                className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-teal-800"
+                className="rounded-xl bg-teal-700 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-teal-800"
               >
-                Open Guest Mode
+                Open Guest Mode →
               </button>
             </div>
           </div>

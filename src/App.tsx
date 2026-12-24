@@ -1287,6 +1287,17 @@ export default function App() {
                 onRefreshProgress={async () => {
                   if (user) await loadProgress(user);
                 }}
+                onNavigateWorkspace={(target) => {
+                  if (target === 'paths') {
+                    setMode('learner');
+                    setLearnerTab('paths');
+                  } else if (target === 'practice') {
+                    setMode('learner');
+                    setLearnerTab('practice');
+                  } else {
+                    setMode(target);
+                  }
+                }}
               />
             )}
           </main>

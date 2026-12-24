@@ -17,6 +17,10 @@ import {
   Target,
   ChevronDown,
   ChevronRight,
+  FolderKanban,
+  Package,
+  Radio,
+  Smartphone,
 } from 'lucide-react';
 import {
   MASTERY_THRESHOLD_PERCENT,
@@ -63,6 +67,7 @@ interface Props {
   onToggleDownload: (lesson: LessonItem) => void;
   onDownloadModule: (moduleId: string) => void;
   onRefreshProgress: () => Promise<void>;
+  onNavigateWorkspace?: (target: 'paths' | 'practice' | 'scams' | 'projects' | 'scorm' | 'live') => void;
 }
 
 const PATH_CARDS: Array<{
@@ -129,6 +134,7 @@ export const LearnerPortal: React.FC<Props> = ({
   onToggleDownload,
   onDownloadModule,
   onRefreshProgress,
+  onNavigateWorkspace,
 }) => {
   const [selectedModuleId, setSelectedModuleId] = useState<string>('all');
   const [diagOpen, setDiagOpen] = useState(false);
@@ -170,27 +176,113 @@ export const LearnerPortal: React.FC<Props> = ({
       {/* HOME */}
       {activeTab === 'home' && (
         <div className="space-y-6">
-          <div className="hc-surface rounded-2xl border border-teal-200 bg-gradient-to-r from-teal-700 to-emerald-700 p-6 text-white shadow-md">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-teal-100">
-                  {isGuest ? 'Offline Classroom Guest Mode (No personal data saved)' : `Path: ${learningPath.toUpperCase()}`}
-                </p>
-                <h1 className="mt-1 text-2xl font-extrabold">
-                  Welcome{user ? `, ${user.displayName}` : ' to DigiSpark'}!
-                </h1>
-                <p className="mt-1 text-sm text-teal-50">
-                  Learn practical computer, file, typing, online safety, and document skills at your own pace.
-                </p>
+          {/* Quick-Launch Platform Hub */}
+          <section aria-label="Quick launch tools" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <button
+              type="button"
+              onClick={() => onNavigateWorkspace?.('paths')}
+              className="hc-surface group rounded-2xl border border-teal-200 bg-white p-4 text-left shadow-sm transition hover:border-teal-500 hover:shadow-md"
+            >
+              <div className="flex items-center justify-between">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-100 text-teal-800">
+                  <BookOpen className="h-5 w-5" />
+                </span>
+                <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-extrabold text-teal-800">
+                  {modules.length} Modules
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setDiagOpen((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-4 py-2 text-xs font-bold text-white backdrop-blur hover:bg-white/25"
-              >
-                <Compass className="h-4 w-4" /> Quick Starting Check
-              </button>
+              <div className="mt-2.5 text-sm font-extrabold text-slate-900 group-hover:text-teal-800">
+                Course Library ({lessons.length} Lessons)
+              </div>
+              <p className="mt-0.5 text-[11px] text-slate-600">
+                Moodle-style topics, Mobile Devices A–Z, Digital Tech &amp; Careers.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigateWorkspace?.('scams')}
+              className="hc-surface group rounded-2xl border border-rose-200 bg-white p-4 text-left shadow-sm transition hover:border-rose-500 hover:shadow-md"
+            >
+              <div className="flex items-center justify-between">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+                  <ShieldAlert className="h-5 w-5" />
+                </span>
+                <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-extrabold text-rose-800">
+                  Zero Stigma
+                </span>
+              </div>
+              <div className="mt-2.5 text-sm font-extrabold text-slate-900 group-hover:text-rose-800">
+                How I Was Scammed &amp; Games
+              </div>
+              <p className="mt-0.5 text-[11px] text-slate-600">
+                Share warnings, play 3 Scam Buster games &amp; call official helplines.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigateWorkspace?.('projects')}
+              className="hc-surface group rounded-2xl border border-indigo-200 bg-white p-4 text-left shadow-sm transition hover:border-indigo-500 hover:shadow-md"
+            >
+              <div className="flex items-center justify-between">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-100 text-indigo-800">
+                  <FolderKanban className="h-5 w-5" />
+                </span>
+                <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-extrabold text-indigo-800">
+                  3 Studios
+                </span>
+              </div>
+              <div className="mt-2.5 text-sm font-extrabold text-slate-900 group-hover:text-indigo-800">
+                Project Sandbox &amp; Quests
+              </div>
+              <p className="mt-0.5 text-[11px] text-slate-600">
+                Build real Docs, Spreadsheets with Charts &amp; Code Lab projects.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigateWorkspace?.('scorm')}
+              className="hc-surface group rounded-2xl border border-amber-200 bg-white p-4 text-left shadow-sm transition hover:border-amber-500 hover:shadow-md"
+            >
+              <div className="flex items-center justify-between">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+                  <Package className="h-5 w-5" />
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                  <Radio className="h-3 w-3" /> Interactive
+                </span>
+              </div>
+              <div className="mt-2.5 text-sm font-extrabold text-slate-900 group-hover:text-amber-900">
+                SCORM 1.2/2004 Courses
+              </div>
+              <p className="mt-0.5 text-[11px] text-slate-600">
+                Launch imported SCORM courses with automatic CMI score tracking.
+              </p>
+            </button>
+          </section>
+
+          {/* Compact Path & Diagnostic Bar */}
+          <div className="hc-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-teal-200 bg-teal-50/70 px-5 py-3.5">
+            <div className="flex items-center gap-2.5 text-xs">
+              <Smartphone className="h-5 w-5 shrink-0 text-teal-700" />
+              <div>
+                <span className="font-extrabold text-teal-950">
+                  {isGuest ? 'Offline Classroom Guest Mode' : `Active Path: ${learningPath.toUpperCase()}`}
+                </span>
+                <span className="ml-2 text-teal-900">
+                  All {modules.length} modules ({lessons.length} lessons) are unlocked and ready offline!
+                </span>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setDiagOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-teal-800"
+            >
+              <Compass className="h-3.5 w-3.5" /> Quick Starting Check
+            </button>
           </div>
 
           {diagOpen && (
