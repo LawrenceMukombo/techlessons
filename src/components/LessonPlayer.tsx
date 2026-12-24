@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  Circle,
   Download,
   Flag,
   HelpCircle,
@@ -11,8 +12,20 @@ import {
   VolumeX,
   Award,
   Clock,
+  ListTree,
+  ChevronDown,
+  ChevronRight,
+  Layers,
+  BookOpen,
 } from 'lucide-react';
-import { MASTERY_THRESHOLD_PERCENT, type AppLocale, type LearningPathId, type LessonItem, type LessonProgressRecord } from '../../shared/types';
+import {
+  MASTERY_THRESHOLD_PERCENT,
+  type AppLocale,
+  type LearningPathId,
+  type LessonItem,
+  type LessonProgressRecord,
+  type ModuleItem,
+} from '../../shared/types';
 import { SimulationRunner } from './Simulations';
 import { MediaShowcase } from './MediaShowcase';
 import { RichText } from './RichText';
@@ -22,6 +35,9 @@ import { playCelebrationChime } from '../lib/gamification';
 
 interface Props {
   lesson: LessonItem;
+  modules?: ModuleItem[];
+  lessons?: LessonItem[];
+  progressMap?: Record<string, LessonProgressRecord>;
   learningPath: LearningPathId;
   progress?: LessonProgressRecord;
   isDownloaded: boolean;
@@ -32,7 +48,9 @@ interface Props {
   initialNote?: string;
   onToggleBookmark?: () => void;
   onSaveNote?: (content: string) => Promise<void>;
+  onSelectLesson?: (lesson: LessonItem) => void;
   onBack: () => void;
+  onPrevLesson?: () => void;
   onNextLesson?: () => void;
   onToggleDownload: (lesson: LessonItem) => void;
   onSubmitProgress: (payload: {
@@ -47,6 +65,9 @@ interface Props {
 
 export const LessonPlayer: React.FC<Props> = ({
   lesson,
+  modules = [],
+  lessons = [],
+  progressMap = {},
   learningPath,
   progress,
   isDownloaded,
@@ -57,12 +78,18 @@ export const LessonPlayer: React.FC<Props> = ({
   initialNote = '',
   onToggleBookmark,
   onSaveNote,
+  onSelectLesson,
   onBack,
+  onPrevLesson,
   onNextLesson,
   onToggleDownload,
   onSubmitProgress,
   onFlagHelp,
 }) => {
+  const [courseIndexOpen, setCourseIndexOpen] = useState(true);
+  const [expandedIndexModules, setExpandedIndexModules] = useState<Record<string, boolean>>({});
+  const [presentationMode, setPresentationMode] = useState<'full' | 'focused'>('full');
+  const [focusedStep, setFocusedStep] = useState<number>(0);
   const [simCompleted, setSimCompleted] = useState(Boolean(progress?.simulationCompleted));
   const [mediaExplored, setMediaExplored] = useState(false);
   const [checkedItems, setCheckedItems] = useState<Record<number, boolean>>({});
@@ -92,11 +119,26 @@ export const LessonPlayer: React.FC<Props> = ({
     setHelpOpen(false);
     setHelpNote('');
     setHelpSent(false);
+    setFocusedStep(0);
+    setExpandedIndexModules((prev) => ({ ...prev, [lesson.moduleId]: true }));
     startedAtRef.current = Date.now();
     stopSpeaking();
     setSpeaking(false);
     return () => stopSpeaking();
-  }, [lesson.id]);
+  }, [lesson.id, lesson.moduleId]);
+
+  const moduleLessons = useMemo(
+    () => lessons.filter((l) => l.moduleId === lesson.moduleId),
+    [lessons, lesson.moduleId]
+  );
+  const moduleCompletedCount = useMemo(
+    () => moduleLessons.filter((l) => progressMap[l.id]?.completed).length,
+    [moduleLessons, progressMap]
+  );
+  const overallCompletedCount = useMemo(
+    () => lessons.filter((l) => progressMap[l.id]?.completed).length,
+    [lessons, progressMap]
+  );
 
   const handleSpeak = () => {
     if (speaking) {
@@ -151,17 +193,85 @@ export const LessonPlayer: React.FC<Props> = ({
   const masteredNow =
     (lastScore !== null && lastScore >= MASTERY_THRESHOLD_PERCENT && simCompleted) || Boolean(progress?.mastered);
 
+  const moodleSteps = [
+    { id: 0, label: '1. Walkthrough', done: mediaExplored },
+    { id: 1, label: '2. Concept', done: true },
+    { id: 2, label: '3. Hands-On Lab', done: simCompleted },
+    { id: 3, label: '4. Practice', done: Object.values(checkedItems).some(Boolean) },
+    { id: 4, label: '5. Quiz & Recap', done: quizSubmitted || Boolean(progress?.completed) },
+  ];
+
+  const showBlock = (stepIndex: number) => presentationMode === 'full' || focusedStep === stepIndex;
+
   return (
-    <div className="space-y-6 pb-12">
-      {/* Top Bar */}
+    <div className="space-y-4 pb-12">
+      {/* Moodle-Style Breadcrumb Trail & Course Progress */}
+      <nav aria-label="Course breadcrumb" className="no-print flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button type="button" onClick={onBack} className="font-semibold text-teal-700 hover:underline">
+            DigiSpark Courses
+          </button>
+          <span>/</span>
+          <span className="font-semibold text-slate-700">{lesson.moduleTitle || 'Module'}</span>
+          <span>/</span>
+          <span className="font-bold text-slate-900">{lesson.title}</span>
+        </div>
+        {moduleLessons.length > 0 && (
+          <div className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-3 py-0.5 font-bold text-teal-900">
+            <span>
+              Topic Progress: {moduleCompletedCount}/{moduleLessons.length} done (
+              {Math.round((moduleCompletedCount / moduleLessons.length) * 100)}%)
+            </span>
+          </div>
+        )}
+      </nav>
+
+      {/* Top Action Bar with Moodle Course Index Toggle & Focused/Full View Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back to Lessons
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+          >
+            <ArrowLeft className="h-4 w-4" /> Course Home
+          </button>
+
+          {modules.length > 0 && onSelectLesson && (
+            <button
+              type="button"
+              onClick={() => setCourseIndexOpen((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+                courseIndexOpen
+                  ? 'border-indigo-300 bg-indigo-50 text-indigo-900'
+                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <ListTree className="h-4 w-4" /> Course Index
+            </button>
+          )}
+
+          <div className="inline-flex rounded-lg border border-slate-300 bg-slate-50 p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setPresentationMode('full')}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-bold ${
+                presentationMode === 'full' ? 'bg-teal-700 text-white' : 'text-slate-700'
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5" /> Full Page
+            </button>
+            <button
+              type="button"
+              onClick={() => setPresentationMode('focused')}
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-bold ${
+                presentationMode === 'focused' ? 'bg-teal-700 text-white' : 'text-slate-700'
+              }`}
+            >
+              <BookOpen className="h-3.5 w-3.5" /> Step-by-Step
+            </button>
+          </div>
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {isSpeechSupported() && (
@@ -237,6 +347,85 @@ export const LessonPlayer: React.FC<Props> = ({
         </div>
       )}
 
+      {/* Moodle 4.x Two-Column Layout: Collapsible Course Index Drawer + Active Lesson Stage */}
+      <div className="grid gap-6 lg:grid-cols-12 items-start">
+        {courseIndexOpen && modules.length > 0 && onSelectLesson && (
+          <aside
+            aria-label="Moodle-style course index"
+            className="no-print hc-surface rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-4 xl:col-span-3 lg:sticky lg:top-4 max-h-[82vh] overflow-y-auto space-y-3"
+          >
+            <div className="border-b border-slate-200 pb-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700">Course Index</span>
+                <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-bold text-teal-800">
+                  {overallCompletedCount}/{lessons.length}
+                </span>
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200">
+                <div
+                  className="h-full rounded-full bg-teal-600 transition-all"
+                  style={{ width: `${lessons.length ? Math.round((overallCompletedCount / lessons.length) * 100) : 0}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              {modules.map((m) => {
+                const modItems = lessons.filter((l) => l.moduleId === m.id);
+                const isExpanded = expandedIndexModules[m.id] ?? m.id === lesson.moduleId;
+                const modDone = modItems.filter((l) => progressMap[l.id]?.completed).length;
+                return (
+                  <div key={m.id} className="rounded-xl border border-slate-100 bg-slate-50/60">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedIndexModules((prev) => ({ ...prev, [m.id]: !isExpanded }))}
+                      className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left text-xs font-extrabold text-slate-800 hover:text-teal-800"
+                    >
+                      <span className="flex items-center gap-1.5 truncate">
+                        {isExpanded ? <ChevronDown className="h-3.5 w-3.5 shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" />}
+                        <span className="truncate">{m.title}</span>
+                      </span>
+                      <span className="shrink-0 text-[10px] font-bold text-slate-500">
+                        {modDone}/{modItems.length}
+                      </span>
+                    </button>
+                    {isExpanded && (
+                      <div className="space-y-0.5 px-2 pb-2">
+                        {modItems.map((item) => {
+                          const p = progressMap[item.id];
+                          const isCurrent = item.id === lesson.id;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => onSelectLesson(item)}
+                              className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] transition ${
+                                isCurrent
+                                  ? 'bg-teal-700 font-bold text-white shadow-xs'
+                                  : 'text-slate-700 hover:bg-teal-50 hover:text-teal-900'
+                              }`}
+                            >
+                              {p?.mastered ? (
+                                <CheckCircle2 className={`h-3.5 w-3.5 shrink-0 ${isCurrent ? 'text-amber-300' : 'text-emerald-600'}`} />
+                              ) : p?.completed ? (
+                                <CheckCircle2 className={`h-3.5 w-3.5 shrink-0 ${isCurrent ? 'text-teal-200' : 'text-teal-600'}`} />
+                              ) : (
+                                <Circle className={`h-3.5 w-3.5 shrink-0 ${isCurrent ? 'text-white/60' : 'text-slate-300'}`} />
+                              )}
+                              <span className="truncate">{item.title}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </aside>
+        )}
+
+        <div className={`space-y-6 min-w-0 ${courseIndexOpen && modules.length > 0 && onSelectLesson ? 'lg:col-span-8 xl:col-span-9' : 'lg:col-span-12'}`}>
       {/* 1. Header & Objective */}
       <header className="hc-surface rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-teal-800">
@@ -258,21 +447,43 @@ export const LessonPlayer: React.FC<Props> = ({
           <p className="mt-1 text-sm font-medium text-teal-950">{lesson.content.objective}</p>
         </div>
 
-        {/* Gamified Lesson Quest Progress Bar */}
-        <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
-          <div className={`rounded-lg border px-2 py-1.5 font-bold ${mediaExplored ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-slate-50 text-slate-600'}`}>
-            {mediaExplored ? '✓' : '1.'} Watch & Explore
-          </div>
-          <div className={`rounded-lg border px-2 py-1.5 font-bold ${simCompleted ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-slate-50 text-slate-600'}`}>
-            {simCompleted ? '✓' : '2.'} Simulation (+40 XP)
-          </div>
-          <div className={`rounded-lg border px-2 py-1.5 font-bold ${quizSubmitted || progress?.completed ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-slate-50 text-slate-600'}`}>
-            {quizSubmitted || progress?.completed ? '✓' : '3.'} Quiz (+80–170 XP)
-          </div>
+        {/* Moodle Activity Completion Stepper Bar */}
+        <div className="mt-4 flex flex-wrap gap-1.5 text-xs">
+          {moodleSteps.map((st) => (
+            <button
+              key={st.id}
+              type="button"
+              onClick={() => {
+                setPresentationMode('focused');
+                setFocusedStep(st.id);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-bold transition ${
+                presentationMode === 'focused' && focusedStep === st.id
+                  ? 'border-indigo-600 bg-indigo-700 text-white'
+                  : st.done
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <span>{st.label}</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                  presentationMode === 'focused' && focusedStep === st.id
+                    ? 'bg-white/20 text-white'
+                    : st.done
+                      ? 'bg-emerald-200 text-emerald-950'
+                      : 'bg-slate-200 text-slate-600'
+                }`}
+              >
+                {st.done ? 'Done' : 'To do'}
+              </span>
+            </button>
+          ))}
         </div>
       </header>
 
       {/* Interactive Picture & Video Walkthrough */}
+      {showBlock(0) && (
       <MediaShowcase
         lesson={lesson}
         onMediaExplored={() => {
@@ -282,8 +493,10 @@ export const LessonPlayer: React.FC<Props> = ({
           }
         }}
       />
+      )}
 
       {/* 2. Short Explanation + Path Example */}
+      {showBlock(1) && (
       <section className="hc-surface rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
         <h2 className="text-lg font-bold text-slate-900">Explanation</h2>
         <div className="space-y-3 text-sm leading-relaxed text-slate-700">
@@ -303,8 +516,10 @@ export const LessonPlayer: React.FC<Props> = ({
           </p>
         </div>
       </section>
+      )}
 
       {/* Interactive Simulation */}
+      {showBlock(2) && (
       <section>
         <SimulationRunner
           config={lesson.content.simulation}
@@ -315,8 +530,11 @@ export const LessonPlayer: React.FC<Props> = ({
           }}
         />
       </section>
+      )}
 
       {/* 4. Guided Practice */}
+      {showBlock(3) && (
+      <div className="space-y-6">
       <section className="hc-surface rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-900">Guided Practice</h2>
@@ -378,8 +596,12 @@ export const LessonPlayer: React.FC<Props> = ({
           </div>
         )}
       </section>
+      </div>
+      )}
 
       {/* 6. Quick Assessment */}
+      {showBlock(4) && (
+      <div className="space-y-6">
       <section className="hc-surface rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -508,25 +730,89 @@ export const LessonPlayer: React.FC<Props> = ({
             </li>
           ))}
         </ul>
-        <div className="flex flex-wrap gap-3 pt-2">
+      </section>
+      </div>
+      )}
+
+      {/* Moodle Step-by-Step Pagination Controls (when in Step-by-Step mode) */}
+      {presentationMode === 'focused' && (
+        <div className="hc-surface flex items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3">
           <button
             type="button"
-            onClick={onBack}
-            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+            disabled={focusedStep === 0}
+            onClick={() => setFocusedStep((s) => Math.max(0, s - 1))}
+            className="inline-flex items-center gap-1 rounded-lg border border-indigo-300 bg-white px-3.5 py-1.5 text-xs font-bold text-indigo-900 disabled:opacity-40"
           >
-            Return to Curriculum
+            <ArrowLeft className="h-3.5 w-3.5" /> Previous Step
           </button>
+          <span className="text-xs font-extrabold text-indigo-950">
+            Step {focusedStep + 1} of {moodleSteps.length}: {moodleSteps[focusedStep]?.label}
+          </span>
+          <button
+            type="button"
+            disabled={focusedStep >= moodleSteps.length - 1}
+            onClick={() => setFocusedStep((s) => Math.min(moodleSteps.length - 1, s + 1))}
+            className="inline-flex items-center gap-1 rounded-lg bg-indigo-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-indigo-800 disabled:opacity-40"
+          >
+            Next Step <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Moodle-Style Activity Jump-To Footer */}
+      <footer className="no-print hc-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div>
+          {onPrevLesson ? (
+            <button
+              type="button"
+              onClick={onPrevLesson}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
+            >
+              <ArrowLeft className="h-4 w-4" /> Previous Activity
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onBack}
+              className="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+            >
+              Back to Course Home
+            </button>
+          )}
+        </div>
+
+        {moduleLessons.length > 1 && onSelectLesson && (
+          <select
+            aria-label="Jump to another lesson in this module"
+            value={lesson.id}
+            onChange={(e) => {
+              const target = moduleLessons.find((l) => l.id === e.target.value);
+              if (target) onSelectLesson(target);
+            }}
+            className="max-w-xs rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800"
+          >
+            {moduleLessons.map((ml, idx) => (
+              <option key={ml.id} value={ml.id}>
+                Jump to: {idx + 1}. {ml.title}
+              </option>
+            ))}
+          </select>
+        )}
+
+        <div>
           {onNextLesson && (
             <button
               type="button"
               onClick={onNextLesson}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-5 py-2 text-sm font-bold text-white hover:bg-teal-800"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2 text-xs font-bold text-white hover:bg-teal-800"
             >
-              Continue to Next Lesson <ArrowRight className="h-4 w-4" />
+              Next Activity <ArrowRight className="h-4 w-4" />
             </button>
           )}
         </div>
-      </section>
+      </footer>
+        </div>
+      </div>
     </div>
   );
 };

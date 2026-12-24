@@ -15,6 +15,8 @@ import {
   Flame,
   Trophy,
   Target,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import {
   MASTERY_THRESHOLD_PERCENT,
@@ -141,6 +143,7 @@ export const LearnerPortal: React.FC<Props> = ({
   const [inspectCert, setInspectCert] = useState<CertificateRecord | null>(null);
   const [currentPwd, setCurrentPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
+  const [collapsedTopics, setCollapsedTopics] = useState<Record<string, boolean>>({});
 
   const completedCount = Object.values(progressMap).filter((p) => p.completed).length;
   const masteredCount = Object.values(progressMap).filter((p) => p.mastered).length;
@@ -426,7 +429,34 @@ export const LearnerPortal: React.FC<Props> = ({
             ))}
           </div>
 
-          {/* Modules & Lessons Cards (ordered dynamically by active learning path without locking any module) */}
+          {/* Moodle-Style Expand All / Collapse All Topic Controls */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-slate-600">
+              Course Topics ({modules.length} modules • {lessons.length} activities)
+            </span>
+            <div className="flex items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setCollapsedTopics({})}
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-100"
+              >
+                Expand All Topics
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next: Record<string, boolean> = {};
+                  for (const m of modules) next[m.id] = true;
+                  setCollapsedTopics(next);
+                }}
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-100"
+              >
+                Collapse All
+              </button>
+            </div>
+          </div>
+
+          {/* Modules & Lessons Cards (Moodle 4.x Collapsible Course Topics) */}
           {(() => {
             const activePathMeta = PATH_CARDS.find((p) => p.id === learningPath) || PATH_CARDS[1];
             const priorityRank = (modId: string) => {
@@ -440,6 +470,9 @@ export const LearnerPortal: React.FC<Props> = ({
             return orderedModules.map((mod) => {
               const isPriority = activePathMeta.priorityModules.slice(0, 3).includes(mod.id);
               const modLessons = lessons.filter((l) => l.moduleId === mod.id);
+              const modDoneCount = modLessons.filter((l) => progressMap[l.id]?.completed).length;
+              const modPct = modLessons.length ? Math.round((modDoneCount / modLessons.length) * 100) : 0;
+              const isCollapsed = Boolean(collapsedTopics[mod.id]);
               return (
                 <section key={mod.id} className="hc-surface overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                   <div className="grid items-center gap-4 border-b border-slate-200 bg-slate-50/70 p-5 md:grid-cols-12">
@@ -451,9 +484,21 @@ export const LearnerPortal: React.FC<Props> = ({
                       />
                     </div>
                     <div className="flex flex-wrap items-start justify-between gap-3 md:col-span-8">
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="text-lg font-extrabold text-slate-900">{mod.title}</h2>
+                          <button
+                            type="button"
+                            onClick={() => setCollapsedTopics((prev) => ({ ...prev, [mod.id]: !isCollapsed }))}
+                            aria-expanded={!isCollapsed}
+                            className="inline-flex items-center gap-1.5 text-left text-lg font-extrabold text-slate-900 hover:text-teal-800"
+                          >
+                            {isCollapsed ? (
+                              <ChevronRight className="h-5 w-5 shrink-0 text-teal-700" />
+                            ) : (
+                              <ChevronDown className="h-5 w-5 shrink-0 text-teal-700" />
+                            )}
+                            <span>{mod.title}</span>
+                          </button>
                           {isPriority && (
                             <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-bold text-indigo-900">
                               ★ Top Pick for {activePathMeta.title}
@@ -461,6 +506,15 @@ export const LearnerPortal: React.FC<Props> = ({
                           )}
                         </div>
                         <p className="mt-1 text-xs text-slate-600">{mod.description}</p>
+                        {/* Moodle Topic Progress Bar */}
+                        <div className="mt-2.5 flex items-center gap-2.5 text-[11px] font-bold text-slate-600">
+                          <div className="h-2 max-w-[200px] flex-1 overflow-hidden rounded-full bg-slate-200">
+                            <div className="h-full rounded-full bg-teal-600 transition-all" style={{ width: `${modPct}%` }} />
+                          </div>
+                          <span>
+                            {modDoneCount}/{modLessons.length} activities done ({modPct}%)
+                          </span>
+                        </div>
                       </div>
                       <button
                         type="button"
@@ -471,6 +525,7 @@ export const LearnerPortal: React.FC<Props> = ({
                       </button>
                     </div>
                   </div>
+                  {!isCollapsed && (
                   <div className="p-5">
 
                   <div className="grid gap-3 md:grid-cols-2">
@@ -484,21 +539,27 @@ export const LearnerPortal: React.FC<Props> = ({
                           className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50 p-4 transition hover:border-teal-400"
                         >
                           <div>
-                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
-                              <span className="rounded bg-slate-200 px-1.5 py-0.5 text-slate-700">Lesson {idx + 1}</span>
-                              <span className="text-slate-500">{lesson.durationMinutes} min</span>
-                              {prog?.mastered && (
-                                <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900">
-                                  <Award className="h-3 w-3" /> Mastered ({prog.bestScore}%)
+                            <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-bold">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="rounded bg-slate-200 px-1.5 py-0.5 text-slate-700">Activity {idx + 1}</span>
+                                <span className="text-slate-500">{lesson.durationMinutes} min</span>
+                                {isSaved && (
+                                  <span className="rounded-full bg-teal-100 px-2 py-0.5 text-teal-900">Offline</span>
+                                )}
+                              </div>
+                              {/* Moodle Activity Completion Pill */}
+                              {prog?.mastered ? (
+                                <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-emerald-900">
+                                  <Award className="h-3 w-3" /> Done • Mastered ({prog.bestScore}%)
                                 </span>
-                              )}
-                              {!prog?.mastered && prog?.completed && (
-                                <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">
-                                  <CheckCircle2 className="h-3 w-3" /> Completed ({prog.bestScore}%)
+                              ) : prog?.completed ? (
+                                <span className="inline-flex items-center gap-0.5 rounded-full bg-teal-100 px-2.5 py-0.5 text-teal-900">
+                                  <CheckCircle2 className="h-3 w-3" /> Done ({prog.bestScore}%)
                                 </span>
-                              )}
-                              {isSaved && (
-                                <span className="rounded-full bg-teal-100 px-2 py-0.5 text-teal-900">Offline Ready</span>
+                              ) : (
+                                <span className="rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-slate-600">
+                                  To do: Lab &amp; Quiz
+                                </span>
                               )}
                             </div>
                             <h3 className="mt-2 text-sm font-bold text-slate-900">{lesson.title}</h3>
@@ -516,7 +577,7 @@ export const LearnerPortal: React.FC<Props> = ({
                               onClick={() => onSelectLesson(lesson)}
                               className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-teal-800"
                             >
-                              <BookOpen className="h-3.5 w-3.5" /> {prog?.completed ? 'Review / Retry' : 'Start'}
+                              <BookOpen className="h-3.5 w-3.5" /> {prog?.completed ? 'Review / Retry' : 'Start Activity'}
                             </button>
                             <button
                               type="button"
@@ -531,6 +592,7 @@ export const LearnerPortal: React.FC<Props> = ({
                     })}
                   </div>
                   </div>
+                  )}
                 </section>
               );
             });

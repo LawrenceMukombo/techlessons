@@ -846,9 +846,9 @@ export default function App() {
     </button>
   );
 
-  const nextLessonAfterActive = activeLesson
-    ? lessons[lessons.findIndex((l) => l.id === activeLesson.id) + 1]
-    : undefined;
+  const activeLessonIdx = activeLesson ? lessons.findIndex((l) => l.id === activeLesson.id) : -1;
+  const prevLessonBeforeActive = activeLessonIdx > 0 ? lessons[activeLessonIdx - 1] : undefined;
+  const nextLessonAfterActive = activeLessonIdx >= 0 ? lessons[activeLessonIdx + 1] : undefined;
 
   return (
     <div className={`min-h-screen bg-slate-50 text-slate-900 ${rootClass}`}>
@@ -1100,6 +1100,9 @@ export default function App() {
             {activeLesson ? (
               <LessonPlayer
                 lesson={activeLesson}
+                modules={modules}
+                lessons={lessons}
+                progressMap={progressMap}
                 learningPath={learningPath}
                 progress={progressMap[activeLesson.id]}
                 isDownloaded={downloadedIds.has(activeLesson.id)}
@@ -1110,7 +1113,9 @@ export default function App() {
                 initialNote={notesMap[activeLesson.id] || ''}
                 onToggleBookmark={() => handleToggleBookmark(activeLesson.id)}
                 onSaveNote={(content) => handleSaveNote(activeLesson.id, content)}
+                onSelectLesson={(l) => setActiveLesson(l)}
                 onBack={() => setActiveLesson(null)}
+                onPrevLesson={prevLessonBeforeActive ? () => setActiveLesson(prevLessonBeforeActive) : undefined}
                 onNextLesson={nextLessonAfterActive ? () => setActiveLesson(nextLessonAfterActive) : undefined}
                 onToggleDownload={handleToggleDownload}
                 onSubmitProgress={handleSubmitProgress}
