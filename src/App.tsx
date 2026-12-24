@@ -69,6 +69,8 @@ import type { TeacherTab } from './components/TeacherPortal';
 import type { AdminTab } from './components/AdminPortal';
 import { WelcomeLiveBanner } from './components/WelcomeLiveBanner';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
+import { LegalPoliciesModal, type LegalTab } from './components/LegalPoliciesModal';
+import { OnboardingPlacementModal } from './components/OnboardingPlacementModal';
 import { BrandLogo } from './components/BrandLogo';
 import { ConfettiCelebration } from './components/ConfettiCelebration';
 import { playCelebrationChime } from './lib/gamification';
@@ -145,6 +147,8 @@ export default function App() {
   const [offlineReady, setOfflineReady] = useState(false);
   const [preparingOffline, setPreparingOffline] = useState(false);
   const [offlineToast, setOfflineToast] = useState('');
+  const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
+  const [placementOpen, setPlacementOpen] = useState(false);
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<{
     prompt: () => Promise<void>;
   } | null>(null);
@@ -897,6 +901,35 @@ export default function App() {
         onSelectLesson={(l) => setActiveLesson(l)}
       />
 
+      <LegalPoliciesModal
+        open={legalTab !== null}
+        initialTab={legalTab || 'privacy'}
+        onClose={() => setLegalTab(null)}
+      />
+
+      <OnboardingPlacementModal
+        open={placementOpen}
+        onClose={() => {
+          setPlacementOpen(false);
+          try {
+            localStorage.setItem('digispark_placement_done', '1');
+          } catch {
+            // ignore
+          }
+        }}
+        onComplete={async (recommendedPath) => {
+          setPlacementOpen(false);
+          try {
+            localStorage.setItem('digispark_placement_done', '1');
+          } catch {
+            // ignore
+          }
+          await handleChangePath(recommendedPath);
+          setMode('learner');
+          setLearnerTab('paths');
+        }}
+      />
+
       {celebration && (
         <ConfettiCelebration
           title={celebration.title}
@@ -1042,12 +1075,19 @@ export default function App() {
             )}
           </nav>
 
-          {/* Shared-Device Safe Sign-Out Footer */}
-          <div className="border-t border-slate-200 p-3">
-            <div className="mb-2 px-2 text-xs">
+          {/* Shared-Device Safe Sign-Out & Trust Footer */}
+          <div className="border-t border-slate-200 p-3 space-y-2">
+            <div className="px-2 text-xs">
               <div className="font-bold text-slate-900">{isGuest ? 'Guest Learner' : user?.displayName}</div>
               <div className="text-[11px] text-slate-500">{isGuest ? 'Shared Device Mode' : `@${user?.username}`}</div>
             </div>
+            <button
+              type="button"
+              onClick={() => setPlacementOpen(true)}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-[11px] font-bold text-teal-900 hover:bg-teal-100"
+            >
+              <Compass className="h-3.5 w-3.5" /> 60-Sec Skill Placement
+            </button>
             <button
               type="button"
               onClick={handleSignOut}
@@ -1055,6 +1095,19 @@ export default function App() {
             >
               <LogOut className="h-3.5 w-3.5" /> Sign Out / Switch Profile
             </button>
+            <div className="flex flex-wrap justify-center gap-2 pt-1 text-[10px] font-semibold text-slate-500">
+              <button type="button" onClick={() => setLegalTab('privacy')} className="hover:text-teal-800 hover:underline">
+                Privacy
+              </button>
+              <span>•</span>
+              <button type="button" onClick={() => setLegalTab('terms')} className="hover:text-teal-800 hover:underline">
+                Terms
+              </button>
+              <span>•</span>
+              <button type="button" onClick={() => setLegalTab('safety')} className="hover:text-teal-800 hover:underline">
+                Child Safety
+              </button>
+            </div>
           </div>
         </aside>
 

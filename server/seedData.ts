@@ -8,6 +8,7 @@ import { SEED_MODULES_PART_2, SEED_LESSONS_PART_3 } from './seedLessonsPart3.js'
 import { SEED_MODULE_GAMIFIED, SEED_LESSONS_GAMIFIED } from './seedLessonsGamified.js';
 import { SEED_MODULE_DIGITAL_TECH, SEED_LESSONS_DIGITAL_TECH } from './seedLessonsDigitalTech.js';
 import { SEED_MODULE_MOBILE_AZ, SEED_LESSONS_MOBILE_AZ } from './seedLessonsMobileAZ.js';
+import { SEED_MODULE_ESERVICES_CAREERS, SEED_LESSONS_ESERVICES_CAREERS } from './seedLessonsEServicesCareers.js';
 import { seedScamStories } from './seedScams.js';
 
 export const ALL_SEED_MODULES = [
@@ -16,6 +17,7 @@ export const ALL_SEED_MODULES = [
   SEED_MODULE_GAMIFIED,
   SEED_MODULE_DIGITAL_TECH,
   SEED_MODULE_MOBILE_AZ,
+  SEED_MODULE_ESERVICES_CAREERS,
 ];
 export const ALL_SEED_LESSONS = [
   ...SEED_LESSONS_PART_1,
@@ -24,6 +26,7 @@ export const ALL_SEED_LESSONS = [
   ...SEED_LESSONS_GAMIFIED,
   ...SEED_LESSONS_DIGITAL_TECH,
   ...SEED_LESSONS_MOBILE_AZ,
+  ...SEED_LESSONS_ESERVICES_CAREERS,
 ];
 
 export function seedDatabase(db: DatabaseSync): void {

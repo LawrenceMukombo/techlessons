@@ -469,13 +469,34 @@ export const TeacherPortal: React.FC<Props> = ({ activeTab, user, modules, lesso
                         )}
                       </td>
                       <td className="py-2.5">
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveLearner(selectedClassId, l.id)}
-                          className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-xs text-slate-600 hover:bg-rose-50 hover:text-rose-700"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" /> Remove
-                        </button>
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const nextPw = window.prompt(`Enter a new temporary password (8+ chars) for ${l.display_name}:`);
+                              if (!nextPw || nextPw.length < 8) return;
+                              try {
+                                const res = await apiRequest(`/api/admin/users/${l.id}/reset-password`, {
+                                  method: 'POST',
+                                  body: JSON.stringify({ newPassword: nextPw }),
+                                });
+                                setStatusMsg(res.message);
+                              } catch (err) {
+                                setStatusMsg(err instanceof Error ? err.message : 'Unable to reset password.');
+                              }
+                            }}
+                            className="rounded border border-teal-300 bg-teal-50 px-2 py-1 text-xs font-semibold text-teal-900 hover:bg-teal-100"
+                          >
+                            Reset Password
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveLearner(selectedClassId, l.id)}
+                            className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-xs text-slate-600 hover:bg-rose-50 hover:text-rose-700"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" /> Remove
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))

@@ -21,6 +21,7 @@ const STATIC_SHELL_ASSETS = [
   '/media/mod-gamified-missions.jpg',
   '/media/mod-digital-technology.jpg',
   '/media/mod-mobile-devices-az.jpg',
+  '/media/mod-eservices-careers.jpg',
 ];
 
 const CACHEABLE_API_PREFIXES = [

@@ -78,7 +78,7 @@ const PATH_CARDS: Array<{
     title: 'Explore',
     audience: 'Suggested: Ages 8–11',
     desc: 'Visual guidance, playful analogies, and fun game missions.',
-    spotlight: 'Playful missions, visual pictures, and step-by-step basics first — all 11 modules remain open anytime!',
+    spotlight: 'Playful missions, visual pictures, and step-by-step basics first — all 12 modules remain open anytime!',
     priorityModules: ['mod-gamified-missions', 'mod-computer-basics', 'mod-keyboard-typing', 'mod-files-folders', 'mod-internet-safety'],
   },
   {
@@ -95,7 +95,7 @@ const PATH_CARDS: Array<{
     audience: 'Suggested: Ages 15–18',
     desc: 'Independent projects, spreadsheets, coding logic & AI literacy.',
     spotlight: 'Spreadsheets, algorithms, AI fact-checking, professional emails, and project slides prioritized first.',
-    priorityModules: ['mod-digital-technology', 'mod-spreadsheets-data', 'mod-computational-mobile', 'mod-email-etiquette', 'mod-docs-presentations'],
+    priorityModules: ['mod-eservices-careers', 'mod-digital-technology', 'mod-spreadsheets-data', 'mod-computational-mobile', 'mod-email-etiquette', 'mod-docs-presentations'],
   },
   {
     id: 'beginner',

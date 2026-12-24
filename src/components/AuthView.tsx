@@ -3,6 +3,7 @@ import { ShieldCheck, UserCheck, AlertCircle, BookOpen } from 'lucide-react';
 import { apiRequest, setStoredToken } from '../lib/api';
 import type { LearningPathId, UserProfile } from '../../shared/types';
 import { BrandLogo } from './BrandLogo';
+import { LegalPoliciesModal, type LegalTab } from './LegalPoliciesModal';
 
 interface Props {
   onAuthenticated: (user: UserProfile) => void;
@@ -33,6 +34,7 @@ export const AuthView: React.FC<Props> = ({ onAuthenticated, onEnterGuestMode })
   const [affirmativeConsent, setAffirmativeConsent] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
 
   const age = useMemo(() => computeAge(dateOfBirth), [dateOfBirth]);
   const isMinor = age !== null && age < 18;
@@ -378,6 +380,26 @@ export const AuthView: React.FC<Props> = ({ onAuthenticated, onEnterGuestMode })
           </div>
         </div>
       </div>
+
+      {/* Public Trust & Legal Policies Footer */}
+      <footer className="mx-auto mt-8 flex max-w-6xl flex-wrap items-center justify-center gap-4 border-t border-slate-200 pt-4 text-xs text-slate-600">
+        <span>© {new Date().getFullYear()} DigiSpark Digital Skills Platform</span>
+        <button type="button" onClick={() => setLegalTab('privacy')} className="font-bold text-teal-800 hover:underline">
+          Privacy Policy
+        </button>
+        <button type="button" onClick={() => setLegalTab('terms')} className="font-bold text-teal-800 hover:underline">
+          Terms of Use
+        </button>
+        <button type="button" onClick={() => setLegalTab('safety')} className="font-bold text-teal-800 hover:underline">
+          Child Safety &amp; Anti-Scam Charter
+        </button>
+      </footer>
+
+      <LegalPoliciesModal
+        open={legalTab !== null}
+        initialTab={legalTab || 'privacy'}
+        onClose={() => setLegalTab(null)}
+      />
     </div>
   );
 };
