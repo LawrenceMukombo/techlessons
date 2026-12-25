@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import type { LearningPathId, LessonItem } from '../../shared/types';
 import { isSpeechSupported, prefetchAfricanSpeech, speakNaturalAfrican, stopSpeaking, unlockAudio } from '../lib/speech';
-import { getModuleGuide, type ModuleHotspot } from '../data/moduleGuides';
+import { getModuleGuide, type ModuleHotspot } from '../lib/moduleGuides';
 import { RichText } from './RichText';
 
 interface Props {

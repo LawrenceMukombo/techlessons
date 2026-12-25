@@ -42,7 +42,7 @@ import { MistakeReviewQueue, SkillDiagnosticPanel } from './SkillDiagnosticAndRe
 import { QuestsAndFlashcards } from './QuestsAndFlashcards';
 import { EnhancedSimulators } from './EnhancedSimulators';
 import { CertificateModal } from './CertificateModal';
-import { getModuleGuide } from '../data/moduleGuides';
+import { getModuleGuide } from '../lib/moduleGuides';
 
 export type LearnerTab = 'home' | 'paths' | 'practice' | 'achievements' | 'downloads' | 'profile';
 
