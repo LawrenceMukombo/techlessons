@@ -486,6 +486,7 @@ export const LessonPlayer: React.FC<Props> = ({
       {showBlock(0) && (
       <MediaShowcase
         lesson={lesson}
+        learningPath={learningPath}
         onMediaExplored={() => {
           if (!mediaExplored) {
             setMediaExplored(true);

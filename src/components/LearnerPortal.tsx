@@ -42,6 +42,7 @@ import { MistakeReviewQueue, SkillDiagnosticPanel } from './SkillDiagnosticAndRe
 import { QuestsAndFlashcards } from './QuestsAndFlashcards';
 import { EnhancedSimulators } from './EnhancedSimulators';
 import { CertificateModal } from './CertificateModal';
+import { getModuleGuide } from '../data/moduleGuides';
 
 export type LearnerTab = 'home' | 'paths' | 'practice' | 'achievements' | 'downloads' | 'profile';
 
@@ -563,8 +564,10 @@ export const LearnerPortal: React.FC<Props> = ({
               const isPriority = activePathMeta.priorityModules.slice(0, 3).includes(mod.id);
               const modLessons = lessons.filter((l) => l.moduleId === mod.id);
               const modDoneCount = modLessons.filter((l) => progressMap[l.id]?.completed).length;
+              const modTotalMins = modLessons.reduce((sum, l) => sum + (l.durationMinutes || 0), 0);
               const modPct = modLessons.length ? Math.round((modDoneCount / modLessons.length) * 100) : 0;
               const isCollapsed = Boolean(collapsedTopics[mod.id]);
+              const guide = getModuleGuide(mod.id);
               return (
                 <section key={mod.id} className="hc-surface overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                   <div className="grid items-center gap-4 border-b border-slate-200 bg-slate-50/70 p-5 md:grid-cols-12">
@@ -572,7 +575,7 @@ export const LearnerPortal: React.FC<Props> = ({
                       <img
                         src={`/media/${mod.id}.jpg`}
                         alt={`Illustration for ${mod.title}`}
-                        className="h-32 w-full rounded-xl border border-slate-200 object-cover shadow-sm"
+                        className="h-36 w-full rounded-xl border border-slate-200 object-cover shadow-sm"
                       />
                     </div>
                     <div className="flex flex-wrap items-start justify-between gap-3 md:col-span-8">
@@ -591,13 +594,29 @@ export const LearnerPortal: React.FC<Props> = ({
                             )}
                             <span>{mod.title}</span>
                           </button>
+                          <span className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[10px] font-extrabold text-teal-900">
+                            {guide.level}
+                          </span>
+                          <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                            {modLessons.length} lessons • ~{modTotalMins} min
+                          </span>
                           {isPriority && (
                             <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-bold text-indigo-900">
                               ★ Top Pick for {activePathMeta.title}
                             </span>
                           )}
                         </div>
-                        <p className="mt-1 text-xs text-slate-600">{mod.description}</p>
+                        <p className="mt-1 text-xs leading-relaxed text-slate-600">{mod.description}</p>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {guide.keyTools.map((tool) => (
+                            <span
+                              key={tool}
+                              className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700"
+                            >
+                              {tool}
+                            </span>
+                          ))}
+                        </div>
                         {/* Moodle Topic Progress Bar */}
                         <div className="mt-2.5 flex items-center gap-2.5 text-[11px] font-bold text-slate-600">
                           <div className="h-2 max-w-[200px] flex-1 overflow-hidden rounded-full bg-slate-200">
@@ -618,7 +637,51 @@ export const LearnerPortal: React.FC<Props> = ({
                     </div>
                   </div>
                   {!isCollapsed && (
-                  <div className="p-5">
+                  <div className="p-5 space-y-4">
+                    {/* Expanded Module Guide & Syllabus Information */}
+                    <details className="group rounded-xl border border-teal-200/80 bg-teal-50/40 px-4 py-3 text-xs">
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-extrabold text-teal-950">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Sparkles className="h-3.5 w-3.5 text-teal-700" />
+                          Module Overview: What You’ll Master &amp; Real-World Uses
+                        </span>
+                        <span className="text-[11px] font-semibold text-teal-700 group-open:hidden">Show Details ▾</span>
+                        <span className="hidden text-[11px] font-semibold text-teal-700 group-open:inline">Hide Details ▴</span>
+                      </summary>
+                      <div className="mt-3 grid gap-3 border-t border-teal-200/70 pt-3 md:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <div className="text-[11px] font-extrabold uppercase tracking-wider text-teal-900">
+                            What You Will Master
+                          </div>
+                          <ul className="space-y-1 text-slate-700">
+                            {guide.outcomes.map((o, idx) => (
+                              <li key={idx} className="flex items-start gap-1.5">
+                                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                                <span>{o}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                        <div className="space-y-2">
+                          <div>
+                            <div className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-900">
+                              Real-World Applications
+                            </div>
+                            <ul className="mt-1 space-y-1 text-slate-700">
+                              {guide.realWorldUses.map((u, idx) => (
+                                <li key={idx} className="flex items-start gap-1.5">
+                                  <Target className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                                  <span>{u}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                          <p className="rounded-lg bg-white/80 px-2.5 py-1.5 text-[11px] text-slate-600 border border-slate-200">
+                            <strong>Best for:</strong> {guide.whoIsItFor}
+                          </p>
+                        </div>
+                      </div>
+                    </details>
 
                   <div className="grid gap-3 md:grid-cols-2">
                     {modLessons.map((lesson, idx) => {

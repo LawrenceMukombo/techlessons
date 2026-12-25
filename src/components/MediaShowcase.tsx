@@ -11,76 +11,39 @@ import {
   Film,
   Sparkles,
   CheckCircle2,
+  FileText,
+  Lightbulb,
+  Wrench,
+  BookOpen,
 } from 'lucide-react';
-import type { LessonItem } from '../../shared/types';
+import type { LearningPathId, LessonItem } from '../../shared/types';
 import { isSpeechSupported, prefetchAfricanSpeech, speakNaturalAfrican, stopSpeaking, unlockAudio } from '../lib/speech';
+import { getModuleGuide, type ModuleHotspot } from '../data/moduleGuides';
 import { RichText } from './RichText';
 
 interface Props {
   lesson: LessonItem;
+  learningPath?: LearningPathId;
   onMediaExplored?: () => void;
 }
 
-interface Hotspot {
+interface WalkthroughScene {
   id: string;
-  x: number;
-  y: number;
-  label: string;
-  tip: string;
+  shortLabel: string;
+  badge: string;
+  title: string;
+  text: string;
+  bullets?: string[];
+  callout?: string;
+  narration: string;
+  accent: string;
 }
 
-const MODULE_HOTSPOTS: Record<string, Hotspot[]> = {
-  'mod-computer-basics': [
-    { id: 'h1', x: 24, y: 42, label: 'Monitor / Screen', tip: 'Output device that displays text, pictures, and videos.' },
-    { id: 'h2', x: 52, y: 66, label: 'Keyboard', tip: 'Input device used to type letters, numbers, and shortcuts.' },
-    { id: 'h3', x: 76, y: 72, label: 'Mouse / Pointer', tip: 'Input device for clicking, selecting, and opening menus.' },
-    { id: 'h4', x: 82, y: 36, label: 'USB & Audio', tip: 'Ports and headphones connect portable storage and sound.' },
-  ],
-  'mod-files-folders': [
-    { id: 'f1', x: 24, y: 55, label: 'School Folder', tip: 'Keep essays, slides, and notes grouped by subject.' },
-    { id: 'f2', x: 50, y: 48, label: 'File Icons (.pdf / .docx)', tip: 'Extensions tell your device which app opens each file.' },
-    { id: 'f3', x: 76, y: 55, label: 'Photos & Media', tip: 'Store .jpg and .png pictures separately from documents.' },
-  ],
-  'mod-keyboard-typing': [
-    { id: 'k1', x: 34, y: 52, label: 'Left Home Row (A S D F)', tip: 'Rest your left fingers here; feel the small bump on F!' },
-    { id: 'k2', x: 64, y: 52, label: 'Right Home Row (J K L ;)', tip: 'Rest your right fingers here; feel the small bump on J!' },
-    { id: 'k3', x: 50, y: 78, label: 'Spacebar', tip: 'Tap lightly with either thumb between words.' },
-  ],
-  'mod-internet-safety': [
-    { id: 's1', x: 30, y: 35, label: 'Address Bar (URL)', tip: 'Always check the exact domain spelling before signing in.' },
-    { id: 's2', x: 54, y: 48, label: 'HTTPS Padlock & Shield', tip: 'Encrypts data in transit and signals a secure connection.' },
-    { id: 's3', x: 74, y: 62, label: 'Passphrase & MFA Key', tip: 'Use 12+ character passphrases plus a second verification lock.' },
-  ],
-  'mod-docs-presentations': [
-    { id: 'd1', x: 28, y: 45, label: 'Clean Document Layout', tip: 'Use clear headings, bullet lists, and export final copies as PDF.' },
-    { id: 'd2', x: 70, y: 42, label: 'Visual Slide', tip: 'Keep 1 idea per slide, 3–5 short bullets, and high contrast.' },
-    { id: 'd3', x: 72, y: 70, label: 'Charts & Captions', tip: 'Visuals with captions and alt text help every audience understand.' },
-  ],
-  'mod-spreadsheets-data': [
-    { id: 'sp1', x: 35, y: 42, label: 'Cells & Columns', tip: 'Every cell combines a column letter and row number, like B2.' },
-    { id: 'sp2', x: 68, y: 45, label: 'Visual Bar Chart', tip: 'Bar charts compare categories at a glance.' },
-    { id: 'sp3', x: 74, y: 74, label: 'Everyday Budgeting', tip: 'Use =SUM() and =AVERAGE() so totals update automatically.' },
-  ],
-  'mod-email-etiquette': [
-    { id: 'em1', x: 32, y: 46, label: 'Clear Envelope & Paperclip', tip: 'Attach safe .pdf files and write a clear Subject line.' },
-    { id: 'em2', x: 62, y: 42, label: 'Safe Inbox Check', tip: 'Verify senders and never open unexpected .exe attachments.' },
-    { id: 'em3', x: 74, y: 68, label: 'Respectful Tone', tip: 'Remember a real person reads every message.' },
-  ],
-  'mod-computational-mobile': [
-    { id: 'ct1', x: 26, y: 46, label: 'Ordered Code Blocks', tip: 'Algorithms run step by step in exact sequence.' },
-    { id: 'ct2', x: 52, y: 55, label: 'Loop & Debug Bot', tip: 'Loops repeat patterns and debugging fixes mistakes calmly.' },
-    { id: 'ct3', x: 76, y: 48, label: 'Mobile QR & Cloud', tip: 'Preview QR URLs and save lessons offline to protect mobile data.' },
-  ],
-  'mod-gamified-missions': [
-    { id: 'gm1', x: 28, y: 50, label: 'Digital Lockbox', tip: 'Solve 3–4 clues in Escape Room missions to unlock treasure!' },
-    { id: 'gm2', x: 54, y: 45, label: 'Cyber Shield', tip: 'Use safe ICT habits to defeat friendly Boss Battles!' },
-    { id: 'gm3', x: 76, y: 55, label: 'Mission Trophy', tip: 'Earn XP, badges, and mastery with zero-shame retries!' },
-  ],
-  'mod-digital-technology': [
-    { id: 'dt1', x: 24, y: 42, label: 'Global Networks & Cloud', tip: 'Binary bits travel via Wi-Fi, 4G/5G, fiber cables, satellites, and cloud data centers.' },
-    { id: 'dt2', x: 52, y: 50, label: 'Emerging Tech (IoT, Robotics, AR/VR, AI)', tip: 'Smart sensors, drones, AR/VR, and AI assist health, farming, and education.' },
-    { id: 'dt3', x: 78, y: 58, label: 'Digital Economy & Green Tech', tip: 'Safe mobile money, inclusive accessibility, and recycling e-waste build a better digital future.' },
-  ],
+const PATH_LABELS: Record<LearningPathId, string> = {
+  explore: 'Explore (Ages 8–11)',
+  build: 'Build (Ages 12–14)',
+  apply: 'Apply (Ages 15–18)',
+  beginner: 'Adult Beginner',
 };
 
 function toEmbedUrl(url: string): { kind: 'iframe' | 'video' | 'invalid'; src: string } {
@@ -108,31 +71,120 @@ function toEmbedUrl(url: string): { kind: 'iframe' | 'video' | 'invalid'; src: s
   }
 }
 
-export const MediaShowcase: React.FC<Props> = ({ lesson, onMediaExplored }) => {
+export const MediaShowcase: React.FC<Props> = ({ lesson, learningPath = 'build', onMediaExplored }) => {
   const customVideo = lesson.content.media?.videoUrl?.trim() || '';
   const [tab, setTab] = useState<'picture' | 'explainer' | 'video'>(customVideo ? 'video' : 'explainer');
   const [activeHotspot, setActiveHotspot] = useState<string | null>(null);
   const [visitedHotspots, setVisitedHotspots] = useState<Set<string>>(new Set());
+  const [showTranscript, setShowTranscript] = useState(false);
 
-  // Animated explainer state
-  const scenes = useMemo(() => {
-    const exp = lesson.content.explanation.slice(0, 3);
-    return [
-      { badge: 'Scene 1 • Goal', title: lesson.title, text: lesson.content.objective, accent: 'from-teal-700 to-emerald-700' },
-      ...exp.map((line, i) => ({
-        badge: `Scene ${i + 2} • Core Concept`,
-        title: lesson.skills[i] || `Key Idea ${i + 1}`,
-        text: line,
-        accent: i % 2 === 0 ? 'from-indigo-700 to-teal-700' : 'from-amber-600 to-rose-600',
-      })),
-      {
-        badge: `Scene ${exp.length + 2} • Takeaway`,
-        title: 'Remember This!',
-        text: lesson.content.recap[0] || lesson.summary,
-        accent: 'from-emerald-700 to-teal-800',
-      },
-    ];
-  }, [lesson]);
+  const moduleGuide = useMemo(() => getModuleGuide(lesson.moduleId), [lesson.moduleId]);
+
+  // Expanded multi-scene interactive walkthrough covering every dimension of the lesson
+  const scenes = useMemo<WalkthroughScene[]>(() => {
+    const list: WalkthroughScene[] = [];
+    const totalConceptCount = lesson.content.explanation.length;
+
+    // Scene 1: Lesson Goal & Skills Unlocked
+    list.push({
+      id: 'goal',
+      shortLabel: '1. Goal',
+      badge: `Scene 1 • Lesson Goal (${lesson.durationMinutes} min)`,
+      title: lesson.title,
+      text: lesson.content.objective,
+      bullets: lesson.skills.length > 0 ? [`Skills you will master: ${lesson.skills.join(' • ')}`, lesson.summary] : [lesson.summary],
+      narration: `Welcome to ${lesson.title}. Your goal in this lesson is to ${lesson.content.objective}. ${lesson.summary}`,
+      accent: 'from-teal-700 to-emerald-700',
+    });
+
+    // Scenes 2..N: Every single explanation paragraph (no truncation!)
+    lesson.content.explanation.forEach((para, i) => {
+      const n = list.length + 1;
+      const conceptTitle = lesson.skills[i] || `Core Concept ${i + 1} of ${totalConceptCount}`;
+      list.push({
+        id: `concept-${i}`,
+        shortLabel: `${n}. ${lesson.skills[i] ? lesson.skills[i].slice(0, 14) : `Concept ${i + 1}`}`,
+        badge: `Scene ${n} • Deep Dive (${i + 1}/${totalConceptCount})`,
+        title: conceptTitle,
+        text: para,
+        narration: `${conceptTitle}. ${para}`,
+        accent: i % 2 === 0 ? 'from-indigo-700 to-teal-700' : 'from-sky-700 to-indigo-800',
+      });
+    });
+
+    // Real-World Path Spotlight Scene
+    const activeExample = lesson.content.pathExamples?.[learningPath];
+    const otherExamples = (['explore', 'build', 'apply', 'beginner'] as LearningPathId[])
+      .filter((p) => p !== learningPath && lesson.content.pathExamples?.[p])
+      .slice(0, 2)
+      .map((p) => `${PATH_LABELS[p]}: ${lesson.content.pathExamples[p]}`);
+
+    if (activeExample) {
+      const n = list.length + 1;
+      list.push({
+        id: 'real-world',
+        shortLabel: `${n}. Real Life`,
+        badge: `Scene ${n} • Real-World Spotlight (${PATH_LABELS[learningPath]})`,
+        title: 'How You Use This in Everyday Life',
+        text: activeExample,
+        bullets: otherExamples.length > 0 ? otherExamples : moduleGuide.realWorldUses.slice(0, 2),
+        narration: `Here is how you apply this in real life. ${activeExample}`,
+        accent: 'from-amber-600 to-orange-700',
+      });
+    }
+
+    // Guided Practice & Pro Tip Scene
+    if (lesson.content.guidedPractice?.steps?.length > 0) {
+      const n = list.length + 1;
+      const hint = lesson.content.guidedPractice.hints?.[0];
+      list.push({
+        id: 'guided',
+        shortLabel: `${n}. Steps`,
+        badge: `Scene ${n} • Step-by-Step Guide`,
+        title: 'How to Practice Step by Step',
+        text: 'Follow these clear steps as you work through this lesson:',
+        bullets: lesson.content.guidedPractice.steps,
+        callout: hint ? `Pro Tip: ${hint}` : undefined,
+        narration: `Step-by-step practice guide. ${lesson.content.guidedPractice.steps.join('. ')}. ${hint ? `Pro tip: ${hint}` : ''}`,
+        accent: 'from-violet-700 to-indigo-800',
+      });
+    }
+
+    // Hands-On Lab & Challenge Briefing Scene
+    if (lesson.content.simulation) {
+      const n = list.length + 1;
+      list.push({
+        id: 'lab-briefing',
+        shortLabel: `${n}. Lab`,
+        badge: `Scene ${n} • Hands-On Lab Briefing`,
+        title: lesson.content.simulation.title,
+        text: lesson.content.simulation.instructions,
+        bullets: lesson.content.independentChallenge?.prompt
+          ? [`Real-World Challenge: ${lesson.content.independentChallenge.prompt}`]
+          : undefined,
+        callout: lesson.content.simulation.touchAlternativeNote || 'Works smoothly with keyboard, mouse, or touch.',
+        narration: `Up next is your interactive lab: ${lesson.content.simulation.title}. ${lesson.content.simulation.instructions}`,
+        accent: 'from-cyan-700 to-teal-800',
+      });
+    }
+
+    // Final Key Takeaways & Mastery Checklist Scene
+    const finalNum = list.length + 1;
+    const recaps = lesson.content.recap.length > 0 ? lesson.content.recap : [lesson.summary];
+    list.push({
+      id: 'summary',
+      shortLabel: `${finalNum}. Recap`,
+      badge: `Scene ${finalNum} • Key Takeaways & Quiz Ready`,
+      title: 'Remember These Key Takeaways!',
+      text: recaps[0],
+      bullets: recaps.slice(1),
+      callout: `Next step: Complete the Hands-On Lab and score 80%+ on the ${lesson.content.quiz.length}-question quiz to earn Mastery!`,
+      narration: `Key takeaways to remember: ${recaps.join('. ')}. You are ready for the interactive lab and quiz!`,
+      accent: 'from-emerald-700 to-teal-800',
+    });
+
+    return list;
+  }, [lesson, learningPath, moduleGuide.realWorldUses]);
 
   const [sceneIdx, setSceneIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -153,6 +205,7 @@ export const MediaShowcase: React.FC<Props> = ({ lesson, onMediaExplored }) => {
     setAudioNotice('');
     setActiveHotspot(null);
     setVisitedHotspots(new Set());
+    setShowTranscript(false);
     stopSpeaking();
     return () => stopSpeaking();
   }, [lesson.id, customVideo]);
@@ -169,7 +222,7 @@ export const MediaShowcase: React.FC<Props> = ({ lesson, onMediaExplored }) => {
     // Pre-fetch next scene audio so transitions are instant!
     const nextScene = scenes[sceneIdx + 1];
     if (voiceOn && nextScene) {
-      prefetchAfricanSpeech(`${nextScene.title}. ${nextScene.text}`);
+      prefetchAfricanSpeech(nextScene.narration);
     }
 
     let cancelled = false;
@@ -190,7 +243,7 @@ export const MediaShowcase: React.FC<Props> = ({ lesson, onMediaExplored }) => {
     if (voiceOn && isSpeechSupported()) {
       setLoadingAudio(true);
       setAudioNotice('');
-      void speakNaturalAfrican(`${currentScene.title}. ${currentScene.text}`, {
+      void speakNaturalAfrican(currentScene.narration, {
         onStart: () => {
           if (!cancelled) setLoadingAudio(false);
         },
@@ -203,12 +256,12 @@ export const MediaShowcase: React.FC<Props> = ({ lesson, onMediaExplored }) => {
           if (cancelled) return;
           setLoadingAudio(false);
           if (reason) setAudioNotice(reason);
-          const words = `${currentScene.title} ${currentScene.text}`.split(/\s+/).length;
+          const words = currentScene.narration.split(/\s+/).length;
           scheduleAdvance(Math.max(8500, words * 380));
         },
       });
     } else {
-      const words = `${currentScene.title} ${currentScene.text}`.split(/\s+/).length;
+      const words = currentScene.narration.split(/\s+/).length;
       scheduleAdvance(Math.max(8500, words * 380));
     }
 
@@ -220,12 +273,13 @@ export const MediaShowcase: React.FC<Props> = ({ lesson, onMediaExplored }) => {
   }, [playing, sceneIdx, scenes, voiceOn]);
 
   const defaultImage = `/media/${lesson.moduleId}.jpg`;
-  const hasCustomImage = Boolean(lesson.content.media?.imageUrl?.trim());
-  const imageSrc = lesson.content.media?.imageUrl?.trim() || defaultImage;
+  const rawImg = lesson.content.media?.imageUrl?.trim() || '';
+  const isExternalCustomImage = Boolean(rawImg && !rawImg.startsWith('/media/mod-'));
+  const imageSrc = rawImg || defaultImage;
   const imageAlt = lesson.content.media?.imageAlt?.trim() || `Educational illustration for ${lesson.title}`;
-  const hotspots = hasCustomImage ? [] : MODULE_HOTSPOTS[lesson.moduleId] || MODULE_HOTSPOTS['mod-computer-basics'];
+  const hotspots: ModuleHotspot[] = isExternalCustomImage ? [] : moduleGuide.hotspots;
 
-  const handleHotspotClick = (h: Hotspot) => {
+  const handleHotspotClick = (h: ModuleHotspot) => {
     setActiveHotspot(h.id);
     const next = new Set(visitedHotspots);
     next.add(h.id);
@@ -252,7 +306,7 @@ export const MediaShowcase: React.FC<Props> = ({ lesson, onMediaExplored }) => {
               tab === 'explainer' ? 'bg-teal-700 text-white shadow-sm' : 'bg-white text-slate-700 border border-slate-200 hover:bg-teal-50'
             }`}
           >
-            <Film className="h-3.5 w-3.5" /> Interactive Video Walkthrough
+            <Film className="h-3.5 w-3.5" /> Interactive Walkthrough ({scenes.length} Scenes)
           </button>
           <button
             type="button"
@@ -285,14 +339,17 @@ export const MediaShowcase: React.FC<Props> = ({ lesson, onMediaExplored }) => {
             </button>
           )}
         </div>
+        <span className="hidden text-[11px] font-semibold text-slate-500 sm:inline">
+          {moduleGuide.level} • {lesson.durationMinutes} min
+        </span>
       </div>
 
-      {/* TAB 1: INTERACTIVE ANIMATED EXPLAINER VIDEO */}
+      {/* TAB 1: EXPANDED INTERACTIVE ANIMATED EXPLAINER VIDEO */}
       {tab === 'explainer' && (
         <div className="p-4 space-y-3">
           <div className={`relative overflow-hidden rounded-xl bg-gradient-to-br ${currentScene.accent} text-white shadow-inner`}>
             <div className="grid items-center gap-4 p-5 md:grid-cols-12">
-              <div className="md:col-span-5">
+              <div className="md:col-span-5 space-y-2">
                 <img
                   src={imageSrc}
                   alt={imageAlt}
@@ -300,16 +357,58 @@ export const MediaShowcase: React.FC<Props> = ({ lesson, onMediaExplored }) => {
                     playing ? 'scale-[1.03]' : 'scale-100'
                   }`}
                 />
+                <div className="flex flex-wrap gap-1">
+                  {lesson.skills.slice(0, 3).map((sk) => (
+                    <span
+                      key={sk}
+                      className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white/95 backdrop-blur-xs"
+                    >
+                      {sk}
+                    </span>
+                  ))}
+                </div>
               </div>
-              <div className="space-y-2 md:col-span-7">
+              <div className="space-y-2.5 md:col-span-7">
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-bold">
                   <Sparkles className="h-3 w-3" /> {currentScene.badge}
                 </span>
                 <h3 className="text-xl font-extrabold leading-snug">{currentScene.title}</h3>
                 {showCaptions && (
-                  <p className="rounded-lg bg-slate-950/45 p-3 text-sm leading-relaxed text-white backdrop-blur-sm">
-                    <RichText text={currentScene.text} className="[&_strong]:text-amber-200 [&_code]:bg-white/20 [&_code]:text-amber-100" />
-                  </p>
+                  <div className="space-y-2 rounded-lg bg-slate-950/45 p-3.5 text-sm leading-relaxed text-white backdrop-blur-sm">
+                    <p>
+                      <RichText
+                        text={currentScene.text}
+                        className="[&_strong]:text-amber-200 [&_code]:bg-white/20 [&_code]:text-amber-100"
+                      />
+                    </p>
+                    {currentScene.bullets && currentScene.bullets.length > 0 && (
+                      <ul className="space-y-1 border-t border-white/15 pt-2 text-xs text-slate-100">
+                        {currentScene.bullets.map((b, idx) => (
+                          <li key={idx} className="flex items-start gap-2">
+                            <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-amber-300/25 text-[10px] font-extrabold text-amber-200">
+                              {idx + 1}
+                            </span>
+                            <span>
+                              <RichText
+                                text={b}
+                                className="[&_strong]:text-amber-200 [&_code]:bg-white/20 [&_code]:text-amber-100"
+                              />
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {currentScene.callout && (
+                      <div className="flex items-start gap-1.5 rounded-md bg-amber-400/20 px-2.5 py-1.5 text-xs font-semibold text-amber-100">
+                        {currentScene.id === 'lab-briefing' ? (
+                          <Wrench className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-200" />
+                        ) : (
+                          <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-200" />
+                        )}
+                        <span>{currentScene.callout}</span>
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
             </div>
@@ -321,6 +420,26 @@ export const MediaShowcase: React.FC<Props> = ({ lesson, onMediaExplored }) => {
                 style={{ width: `${((sceneIdx + 1) / scenes.length) * 100}%` }}
               />
             </div>
+          </div>
+
+          {/* Clickable Scene Chapter Strip */}
+          <div className="flex flex-wrap gap-1.5" aria-label="Walkthrough chapters">
+            {scenes.map((sc, i) => (
+              <button
+                key={sc.id}
+                type="button"
+                onClick={() => setSceneIdx(i)}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                  i === sceneIdx
+                    ? 'bg-teal-700 text-white shadow-xs'
+                    : i < sceneIdx
+                    ? 'bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {sc.shortLabel}
+              </button>
+            ))}
           </div>
 
           {/* Video Player Controls */}
@@ -358,10 +477,20 @@ export const MediaShowcase: React.FC<Props> = ({ lesson, onMediaExplored }) => {
               </button>
             </div>
 
-            <div className="flex items-center gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="font-mono font-bold text-slate-600">
                 {sceneIdx + 1} / {scenes.length}
               </span>
+              <button
+                type="button"
+                onClick={() => setShowTranscript((v) => !v)}
+                aria-expanded={showTranscript}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold ${
+                  showTranscript ? 'border-indigo-500 bg-indigo-50 text-indigo-900' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <FileText className="h-3.5 w-3.5" /> Study Script
+              </button>
               <button
                 type="button"
                 onClick={() => setShowCaptions((c) => !c)}
@@ -391,6 +520,33 @@ export const MediaShowcase: React.FC<Props> = ({ lesson, onMediaExplored }) => {
               )}
             </div>
           </div>
+
+          {showTranscript && (
+            <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-2.5 text-xs text-slate-800">
+              <div className="flex items-center gap-1.5 font-extrabold text-indigo-950">
+                <BookOpen className="h-4 w-4 text-indigo-700" /> Full Walkthrough Study Script ({scenes.length} Scenes)
+              </div>
+              <div className="grid gap-2 md:grid-cols-2">
+                {scenes.map((sc, i) => (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    onClick={() => setSceneIdx(i)}
+                    className={`rounded-lg border p-2.5 text-left transition ${
+                      i === sceneIdx ? 'border-teal-500 bg-white shadow-xs' : 'border-slate-200 bg-white/80 hover:border-teal-300'
+                    }`}
+                  >
+                    <div className="text-[10px] font-bold uppercase tracking-wide text-teal-800">{sc.badge}</div>
+                    <div className="mt-0.5 font-bold text-slate-900">{sc.title}</div>
+                    <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                      <RichText text={sc.text} />
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {audioNotice && <p className="text-xs font-semibold text-amber-800">{audioNotice}</p>}
         </div>
       )}
@@ -447,7 +603,7 @@ export const MediaShowcase: React.FC<Props> = ({ lesson, onMediaExplored }) => {
               if (media.kind === 'invalid') {
                 return (
                   <p className="p-4 text-xs text-amber-200">
-                    Video URL is not from an approved HTTPS video host. Please switch to the Interactive Video Walkthrough tab.
+                    Video URL is not from an approved HTTPS video host. Please switch to the Interactive Walkthrough tab.
                   </p>
                 );
               }
