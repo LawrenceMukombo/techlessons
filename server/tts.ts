@@ -41,16 +41,19 @@ export function sanitizeForNeuralTts(text: string): string {
     .replace(/&/g, ' and ')
     .replace(/[<>]/g, ' ')
     .replace(/["“”]/g, '')
-    .replace(/[•·→➜★]/g, ', ')
+    .replace(/[—–]/g, ', ')
+    .replace(/[•·→➜★]/g, '. ')
+    .replace(/:\s+/g, '. ')
     .replace(/[\u0000-\u001F\u007F]/g, ' ')
     .replace(/\s+/g, ' ')
+    .replace(/\.\s*\./g, '.')
     .trim()
     .slice(0, 1600);
 }
 
 async function runEdgeTtsOnce(cleanText: string, voice: string, timeoutMs = 12000): Promise<Buffer> {
   const tts = new MsEdgeTTS();
-  await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+  await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
   const { audioStream } = tts.toStream(cleanText);
 
   const chunks: Buffer[] = [];
@@ -88,7 +91,7 @@ export async function synthesizeAfricanSpeech(text: string, voiceId?: string): P
     throw new Error('Empty text after sanitization');
   }
 
-  const cacheKey = crypto.createHash('sha256').update(`${voice}|${cleanText}`).digest('hex');
+  const cacheKey = crypto.createHash('sha256').update(`v2-96k|${voice}|${cleanText}`).digest('hex');
   const cacheDir = path.join(process.cwd(), 'data', 'tts-cache');
   if (!fs.existsSync(cacheDir)) {
     fs.mkdirSync(cacheDir, { recursive: true });

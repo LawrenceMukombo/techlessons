@@ -13,6 +13,7 @@ export const AFRICAN_VOICES: AfricanVoiceChoice[] = [
 ];
 
 let selectedAfricanVoice = 'en-ZA-LeahNeural';
+let selectedSpeechRate = 1.0;
 // Single persistent HTMLAudioElement unlocked on user click so Chrome/Edge never block scene transitions
 let sharedAudio: HTMLAudioElement | null = null;
 let activeAbort: AbortController | null = null;
@@ -24,8 +25,23 @@ function getSharedAudio(): HTMLAudioElement | null {
   if (!sharedAudio) {
     sharedAudio = new Audio();
     sharedAudio.preload = 'auto';
+    if ('preservesPitch' in sharedAudio) {
+      (sharedAudio as HTMLAudioElement & { preservesPitch: boolean }).preservesPitch = true;
+    }
   }
   return sharedAudio;
+}
+
+export function getSpeechRate(): number {
+  return selectedSpeechRate;
+}
+
+export function setSpeechRate(rate: number): void {
+  const clamped = Math.max(0.75, Math.min(1.4, rate));
+  selectedSpeechRate = clamped;
+  if (sharedAudio) {
+    sharedAudio.playbackRate = clamped;
+  }
 }
 
 export function isSpeechSupported(): boolean {
@@ -77,7 +93,7 @@ export function stopSpeaking(): void {
   }
 }
 
-const OFFLINE_TTS_CACHE = 'digispark-tts-offline-v1';
+const OFFLINE_TTS_CACHE = 'digispark-tts-offline-v2';
 
 function cleanSpeechText(text: string): string {
   return text
@@ -183,7 +199,7 @@ export async function speakNaturalAfrican(
     try {
       window.speechSynthesis.cancel();
       const utt = new SpeechSynthesisUtterance(cleanText);
-      utt.rate = 0.96;
+      utt.rate = selectedSpeechRate;
       const voices = window.speechSynthesis.getVoices?.() || [];
       const preferred =
         voices.find((v) => /en-ZA|en-KE|en-NG|en-GB/i.test(v.lang)) ||
@@ -235,6 +251,7 @@ export async function speakNaturalAfrican(
   };
   audio.src = blobUrl;
   audio.currentTime = 0;
+  audio.playbackRate = selectedSpeechRate;
   audio.muted = false;
   audio.volume = 1.0;
 

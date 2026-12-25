@@ -17,7 +17,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import type { LearningPathId, LessonItem } from '../../shared/types';
-import { isSpeechSupported, prefetchAfricanSpeech, speakNaturalAfrican, stopSpeaking, unlockAudio } from '../lib/speech';
+import { getSpeechRate, isSpeechSupported, prefetchAfricanSpeech, setSpeechRate, speakNaturalAfrican, stopSpeaking, unlockAudio } from '../lib/speech';
 import { getModuleGuide, type ModuleHotspot } from '../lib/moduleGuides';
 import { RichText } from './RichText';
 
@@ -190,6 +190,7 @@ export const MediaShowcase: React.FC<Props> = ({ lesson, learningPath = 'build',
   const [playing, setPlaying] = useState(false);
   const [showCaptions, setShowCaptions] = useState(true);
   const [voiceOn, setVoiceOn] = useState(true);
+  const [speed, setSpeed] = useState<number>(getSpeechRate());
   const [loadingAudio, setLoadingAudio] = useState(false);
   const [audioNotice, setAudioNotice] = useState('');
 
@@ -206,6 +207,10 @@ export const MediaShowcase: React.FC<Props> = ({ lesson, learningPath = 'build',
     setActiveHotspot(null);
     setVisitedHotspots(new Set());
     setShowTranscript(false);
+    // Pre-warm Scene 1 audio when opening a lesson so clicking Play starts instantaneously
+    if (scenes[0] && isSpeechSupported()) {
+      prefetchAfricanSpeech(scenes[0].narration);
+    }
     stopSpeaking();
     return () => stopSpeaking();
   }, [lesson.id, customVideo]);
@@ -219,10 +224,12 @@ export const MediaShowcase: React.FC<Props> = ({ lesson, learningPath = 'build',
     const currentScene = scenes[sceneIdx];
     if (!currentScene) return;
 
-    // Pre-fetch next scene audio so transitions are instant!
-    const nextScene = scenes[sceneIdx + 1];
-    if (voiceOn && nextScene) {
-      prefetchAfricanSpeech(nextScene.narration);
+    // Pre-fetch next 2 scenes so transitions are seamless with zero gaps!
+    if (voiceOn) {
+      const next1 = scenes[sceneIdx + 1];
+      const next2 = scenes[sceneIdx + 2];
+      if (next1) prefetchAfricanSpeech(next1.narration);
+      if (next2) prefetchAfricanSpeech(next2.narration);
     }
 
     let cancelled = false;
@@ -502,21 +509,35 @@ export const MediaShowcase: React.FC<Props> = ({ lesson, learningPath = 'build',
                 <Subtitles className="h-3.5 w-3.5" /> CC
               </button>
               {isSpeechSupported() && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    unlockAudio();
-                    setVoiceOn((v) => !v);
-                    if (voiceOn) stopSpeaking();
-                  }}
-                  aria-pressed={voiceOn}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold ${
-                    voiceOn ? 'border-teal-600 bg-teal-50 text-teal-900' : 'border-rose-300 bg-rose-50 text-rose-800'
-                  }`}
-                >
-                  {voiceOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-                  {voiceOn ? 'Sound On' : 'Muted'}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextSpeed = speed === 1.0 ? 1.15 : speed === 1.15 ? 0.85 : 1.0;
+                      setSpeed(nextSpeed);
+                      setSpeechRate(nextSpeed);
+                    }}
+                    title="Change narration playback speed"
+                    className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2 py-1 font-mono text-[11px] font-bold text-slate-700 hover:bg-teal-50 hover:text-teal-900"
+                  >
+                    {speed.toFixed(2).replace(/\.00$/, '')}x
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      unlockAudio();
+                      setVoiceOn((v) => !v);
+                      if (voiceOn) stopSpeaking();
+                    }}
+                    aria-pressed={voiceOn}
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold ${
+                      voiceOn ? 'border-teal-600 bg-teal-50 text-teal-900' : 'border-rose-300 bg-rose-50 text-rose-800'
+                    }`}
+                  >
+                    {voiceOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+                    {voiceOn ? 'HD Voice On' : 'Muted'}
+                  </button>
+                </>
               )}
             </div>
           </div>

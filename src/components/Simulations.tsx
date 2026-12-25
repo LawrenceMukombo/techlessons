@@ -49,7 +49,7 @@ export const SimulationRunner: React.FC<Props> = ({ config, completed, onComplet
 /* 1. DEVICE / CONCEPT SORTER */
 const DeviceSorterSim: React.FC<{ data: Record<string, unknown>; onComplete: () => void }> = ({ data, onComplete }) => {
   const categories = (data.categories as string[]) || ['Category A', 'Category B'];
-  const items = (data.items as Array<{ id: string; label: string; answer: string; feedback: string }>) || [];
+  const items = (data.items as Array<{ id: string; label: string; answer: string; feedback?: string; explanation?: string; reason?: string }>) || [];
   const [answers, setAnswers] = useState<Record<string, string>>({});
 
   const correctCount = items.filter((it) => answers[it.id] === it.answer).length;
@@ -92,17 +92,20 @@ const DeviceSorterSim: React.FC<{ data: Record<string, unknown>; onComplete: () 
                 ))}
               </div>
             </div>
-            {picked && (
-              <p className={`mt-2 text-xs font-medium ${isCorrect ? 'text-emerald-800' : 'text-amber-800'}`}>
-                {isCorrect
-                  ? it.feedback
-                    ? `Correct! ${it.feedback}`
-                    : `Correct! "${it.label}" belongs in ${it.answer}.`
-                  : it.feedback
-                  ? `Not quite yet — try another option! Hint: ${it.feedback}`
-                  : 'Not quite yet — try another category!'}
-              </p>
-            )}
+            {picked && (() => {
+              const detail = it.feedback || it.explanation || it.reason || '';
+              return (
+                <p className={`mt-2 text-xs font-medium ${isCorrect ? 'text-emerald-800' : 'text-amber-800'}`}>
+                  {isCorrect
+                    ? detail
+                      ? `Correct! ${detail}`
+                      : `Correct! "${it.label}" belongs in ${it.answer}.`
+                    : detail
+                    ? `Not quite yet — try another option! Hint: ${detail}`
+                    : 'Not quite yet — try another category!'}
+                </p>
+              );
+            })()}
           </div>
         );
       })}
@@ -374,11 +377,20 @@ const BrowserInspectorSim: React.FC<{ data: Record<string, unknown>; onComplete:
                 Suspicious Lookalike
               </button>
             </div>
-            {chosen && (
-              <p className={`mt-2 text-xs font-medium ${ok ? 'text-emerald-800' : 'text-amber-800'}`}>
-                {ok ? `Spot on! ${u.reason}` : `Look closer: ${u.reason}`}
-              </p>
-            )}
+            {chosen && (() => {
+              const info =
+                (u as { reason?: string; clue?: string; explanation?: string }).reason ||
+                (u as { clue?: string }).clue ||
+                (u as { explanation?: string }).explanation ||
+                (u.verdict === 'safe'
+                  ? 'This link uses a legitimate domain and safe structure.'
+                  : 'Watch out for look-alike domains or unsafe link permissions.');
+              return (
+                <p className={`mt-2 text-xs font-medium ${ok ? 'text-emerald-800' : 'text-amber-800'}`}>
+                  {ok ? `Spot on! ${info}` : `Look closer: ${info}`}
+                </p>
+              );
+            })()}
           </div>
         );
       })}
@@ -516,11 +528,20 @@ const PhishingInspectorSim: React.FC<{ data: Record<string, unknown>; onComplete
                 <ShieldAlert className="h-3.5 w-3.5" /> Phishing / Scam
               </button>
             </div>
-            {chosen && (
-              <p className={`mt-2 text-xs font-medium ${ok ? 'text-emerald-800' : 'text-amber-800'}`}>
-                {ok ? `Correct! ${m.reason}` : `Check the red flags: ${m.reason}`}
-              </p>
-            )}
+            {chosen && (() => {
+              const info =
+                (m as { reason?: string; clue?: string; explanation?: string }).reason ||
+                (m as { clue?: string }).clue ||
+                (m as { explanation?: string }).explanation ||
+                (m.verdict === 'safe'
+                  ? 'This message comes from a trustworthy source with no scam red flags.'
+                  : 'Watch out for urgency, misleading claims, or suspicious requests.');
+              return (
+                <p className={`mt-2 text-xs font-medium ${ok ? 'text-emerald-800' : 'text-amber-800'}`}>
+                  {ok ? `Correct! ${info}` : `Check the red flags: ${info}`}
+                </p>
+              );
+            })()}
           </div>
         );
       })}
