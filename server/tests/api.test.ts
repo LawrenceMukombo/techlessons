@@ -36,14 +36,14 @@ test.after(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
-test('Seeds 12 modules and 62 published interactive lessons', async () => {
+test('Seeds 20 modules and 102 published interactive lessons', async () => {
   const mods = await req('/api/modules');
   assert.equal(mods.status, 200);
-  assert.equal(mods.body.data.modules.length, 12);
+  assert.equal(mods.body.data.modules.length, 20);
 
   const lessons = await req('/api/lessons');
   assert.equal(lessons.status, 200);
-  assert.equal(lessons.body.data.lessons.length, 62);
+  assert.equal(lessons.body.data.lessons.length, 102);
 });
 
 test('Zambia minor consent flow blocks unverified minor profiles until verified', async () => {

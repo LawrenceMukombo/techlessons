@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'digispark-shell-v4';
-const API_CACHE = 'digispark-api-v4';
+const SHELL_CACHE = 'digispark-shell-v5';
+const API_CACHE = 'digispark-api-v5';
 
 const STATIC_SHELL_ASSETS = [
   '/',
@@ -22,6 +22,14 @@ const STATIC_SHELL_ASSETS = [
   '/media/mod-digital-technology.jpg',
   '/media/mod-mobile-devices-az.jpg',
   '/media/mod-eservices-careers.jpg',
+  '/media/mod-ai-prompting.jpg',
+  '/media/mod-cyber-networking.jpg',
+  '/media/mod-digital-design.jpg',
+  '/media/mod-web-coding.jpg',
+  '/media/mod-cloud-collab.jpg',
+  '/media/mod-data-analytics.jpg',
+  '/media/mod-smart-tech-iot.jpg',
+  '/media/mod-pc-maintenance.jpg',
 ];
 
 const CACHEABLE_API_PREFIXES = [

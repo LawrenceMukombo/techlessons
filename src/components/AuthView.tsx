@@ -101,11 +101,11 @@ export const AuthView: React.FC<Props> = ({ onAuthenticated, onEnterGuestMode })
           </h1>
 
           <p className="text-sm sm:text-base leading-relaxed text-slate-700">
-            Built for ages 8–18, families, schools, and adult learners. Explore <strong>12 modules &amp; 62 interactive lessons</strong>—from Computer Basics and <strong>Mobile Devices A–Z</strong> to Spreadsheets, Digital Technology, E-Services &amp; Careers, SCORM courses, and community Scam Awareness.
+            Built for ages 8–18, families, schools, and adult learners. Explore <strong>20 modules &amp; 102 interactive lessons</strong>—from Computer Basics, <strong>Mobile Devices A–Z</strong>, and AI &amp; Prompting to Cybersecurity, Digital Design, Coding, Cloud Collaboration, Data Analytics, Solar/Smart Tech, PC Maintenance, SCORM courses, and Scam Awareness.
           </p>
 
           <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
-            {['12 Modules • 62 Lessons', 'Mobile Devices A–Z', 'Scam Buster Games', '100% Offline PWA', 'SCORM 1.2 & 2004', '6 Languages'].map((tag) => (
+            {['20 Modules • 102 Lessons', 'AI & Cybersecurity', 'Mobile Devices A–Z', 'Scam Buster Games', '100% Offline PWA', 'SCORM 1.2 & 2004'].map((tag) => (
               <span key={tag} className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-white px-2.5 py-1 text-teal-900 shadow-2xs">
                 <Sparkles className="h-3 w-3 text-amber-500" /> {tag}
               </span>
@@ -115,7 +115,7 @@ export const AuthView: React.FC<Props> = ({ onAuthenticated, onEnterGuestMode })
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="hc-surface rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="mb-1 flex items-center gap-2 font-bold text-teal-800">
-                <BookOpen className="h-4 w-4" /> 62 Interactive Lessons
+                <BookOpen className="h-4 w-4" /> 102 Interactive Lessons
               </div>
               <p className="text-xs text-slate-600">
                 Moodle-style Course Index, hands-on simulations, natural African narration, Sparky Study Coach &amp; QR certificates.
@@ -153,7 +153,7 @@ export const AuthView: React.FC<Props> = ({ onAuthenticated, onEnterGuestMode })
               <div>
                 <h2 className="text-sm font-extrabold text-teal-950">Try Instantly — No Account Needed!</h2>
                 <p className="text-xs text-teal-900">
-                  Launch Offline Classroom Guest Mode right away to explore all 62 lessons, simulators &amp; Scam Buster games.
+                  Launch Offline Classroom Guest Mode right away to explore all 102 lessons, simulators &amp; Scam Buster games.
                 </p>
               </div>
               <button

@@ -35,11 +35,11 @@ test.after(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
-test('Module-by-Module Functional, Simulation Logic, Quiz Integrity, Media & Compliance Audit (All 12 Modules / 62 Lessons)', async () => {
+test('Module-by-Module Functional, Simulation Logic, Quiz Integrity, Media & Compliance Audit (All 20 Modules / 102 Lessons)', async () => {
   const modsRes = await req('/api/modules');
   assert.equal(modsRes.status, 200);
   const modules: ModuleItem[] = modsRes.body.data.modules;
-  assert.equal(modules.length, 12, 'Expected 12 seeded modules');
+  assert.equal(modules.length, 20, 'Expected 20 seeded modules');
 
   const swContent = fs.readFileSync(path.join(process.cwd(), 'public', 'sw.js'), 'utf8');
   const seenLessonIds = new Set<string>();
@@ -166,5 +166,5 @@ test('Module-by-Module Functional, Simulation Logic, Quiz Integrity, Media & Com
     assert.equal(sub.body.data.mastered, true, `Mastery rule failed for ${first.id}`);
   }
 
-  assert.equal(seenLessonIds.size, 62, 'Expected exactly 62 unique lessons verified');
+  assert.equal(seenLessonIds.size, 102, 'Expected exactly 102 unique lessons verified');
 });
