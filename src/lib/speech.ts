@@ -79,8 +79,19 @@ export function stopSpeaking(): void {
 
 const OFFLINE_TTS_CACHE = 'digispark-tts-offline-v1';
 
+function cleanSpeechText(text: string): string {
+  return text
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/<\/?([a-zA-Z][a-zA-Z0-9]*)(?:\s[^>]*)?>/g, ' $1 tag ')
+    .replace(/&/g, ' and ')
+    .replace(/[•·→➜★]/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 async function fetchAudioBlobUrl(text: string, voice: string, signal?: AbortSignal): Promise<string | null> {
-  const clean = text.replace(/\s+/g, ' ').trim();
+  const clean = cleanSpeechText(text);
   if (!clean) return null;
   const cacheKey = `${voice}|${clean}`;
   const cached = memoryBlobCache.get(cacheKey);
@@ -93,9 +104,11 @@ async function fetchAudioBlobUrl(text: string, voice: string, signal?: AbortSign
       const hit = await cache.match(syntheticUrl);
       if (hit) {
         const blob = await hit.blob();
-        const blobUrl = URL.createObjectURL(blob);
-        memoryBlobCache.set(cacheKey, blobUrl);
-        return blobUrl;
+        if (blob.size >= 100) {
+          const blobUrl = URL.createObjectURL(blob);
+          memoryBlobCache.set(cacheKey, blobUrl);
+          return blobUrl;
+        }
       }
     } catch {
       // ignore cache read failure
@@ -110,7 +123,7 @@ async function fetchAudioBlobUrl(text: string, voice: string, signal?: AbortSign
   });
   if (!res.ok) return null;
   const blob = await res.blob();
-  if (signal?.aborted) return null;
+  if (signal?.aborted || blob.size < 100) return null;
 
   if (typeof caches !== 'undefined') {
     try {
@@ -165,31 +178,39 @@ export async function speakNaturalAfrican(
   const controller = new AbortController();
   activeAbort = controller;
 
+  const fallbackSpeakBrowser = (cleanText: string): boolean => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
+    try {
+      window.speechSynthesis.cancel();
+      const utt = new SpeechSynthesisUtterance(cleanText);
+      utt.rate = 0.96;
+      const voices = window.speechSynthesis.getVoices?.() || [];
+      const preferred =
+        voices.find((v) => /en-ZA|en-KE|en-NG|en-GB/i.test(v.lang)) ||
+        voices.find((v) => /^en/i.test(v.lang));
+      if (preferred) utt.voice = preferred;
+      utt.onstart = () => {
+        if (mySeq === playSeq) callbacks.onStart?.();
+      };
+      utt.onend = () => {
+        if (mySeq === playSeq) callbacks.onEnd?.();
+      };
+      utt.onerror = () => {
+        if (mySeq === playSeq) callbacks.onEnd?.();
+      };
+      window.speechSynthesis.speak(utt);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   let blobUrl: string | null = null;
   try {
     blobUrl = await fetchAudioBlobUrl(clean, selectedAfricanVoice, controller.signal);
   } catch {
     if (mySeq === playSeq && !controller.signal.aborted) {
-      // 100% Offline fallback: use device's built-in offline speechSynthesis if MP3 isn't cached yet
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try {
-          const utt = new SpeechSynthesisUtterance(clean);
-          utt.rate = 0.96;
-          utt.onstart = () => {
-            if (mySeq === playSeq) callbacks.onStart?.();
-          };
-          utt.onend = () => {
-            if (mySeq === playSeq) callbacks.onEnd?.();
-          };
-          utt.onerror = () => {
-            if (mySeq === playSeq) callbacks.onEnd?.();
-          };
-          window.speechSynthesis.speak(utt);
-          return;
-        } catch {
-          // fall through
-        }
-      }
+      if (fallbackSpeakBrowser(cleanSpeechText(clean))) return;
       callbacks.onError?.('Offline narration unavailable');
     }
     return;
@@ -199,6 +220,7 @@ export async function speakNaturalAfrican(
 
   if (mySeq !== playSeq) return;
   if (!blobUrl) {
+    if (fallbackSpeakBrowser(cleanSpeechText(clean))) return;
     callbacks.onError?.('Could not load voice audio');
     return;
   }

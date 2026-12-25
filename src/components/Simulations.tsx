@@ -94,7 +94,13 @@ const DeviceSorterSim: React.FC<{ data: Record<string, unknown>; onComplete: () 
             </div>
             {picked && (
               <p className={`mt-2 text-xs font-medium ${isCorrect ? 'text-emerald-800' : 'text-amber-800'}`}>
-                {isCorrect ? `Correct! ${it.feedback}` : `Not quite yet — try another option! Hint: ${it.feedback}`}
+                {isCorrect
+                  ? it.feedback
+                    ? `Correct! ${it.feedback}`
+                    : `Correct! "${it.label}" belongs in ${it.answer}.`
+                  : it.feedback
+                  ? `Not quite yet — try another option! Hint: ${it.feedback}`
+                  : 'Not quite yet — try another category!'}
               </p>
             )}
           </div>
