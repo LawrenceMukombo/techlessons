@@ -30,6 +30,7 @@ import { SimulationRunner } from './Simulations';
 import { MediaShowcase } from './MediaShowcase';
 import { RichText } from './RichText';
 import { StudyCoachDrawer } from './StudyCoachDrawer';
+import { getModuleDeepDive } from '../lib/moduleDeepDives';
 import { isSpeechSupported, speakText, stopSpeaking } from '../lib/speech';
 import { playCelebrationChime } from '../lib/gamification';
 
@@ -496,11 +497,29 @@ export const LessonPlayer: React.FC<Props> = ({
       />
       )}
 
-      {/* 2. Short Explanation + Path Example */}
-      {showBlock(1) && (
-      <section className="hc-surface rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
-        <h2 className="text-lg font-bold text-slate-900">Explanation</h2>
-        <div className="space-y-3 text-sm leading-relaxed text-slate-700">
+      {/* 2. Rich Explanation + Deep Dive + Path Example */}
+      {showBlock(1) && (() => {
+        const deepDive = getModuleDeepDive(lesson.moduleId);
+        return (
+      <section className="hc-surface rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h2 className="text-lg font-extrabold text-slate-900">In-Depth Explanation</h2>
+            <p className="text-xs text-slate-500">Core concepts, how it works under the hood, key terminology &amp; common pitfalls to avoid.</p>
+          </div>
+          {lesson.skills.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {lesson.skills.map((sk) => (
+                <span key={sk} className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[11px] font-bold text-teal-900">
+                  {sk}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Core Lesson Explanation */}
+        <div className="space-y-3 text-sm leading-relaxed text-slate-800">
           {lesson.content.explanation.map((para, i) => (
             <p key={i}>
               <RichText text={para} />
@@ -508,16 +527,74 @@ export const LessonPlayer: React.FC<Props> = ({
           ))}
         </div>
 
-        <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4">
-          <div className="text-xs font-bold uppercase tracking-wide text-indigo-900">
-            Example for your path: {pathLabelMap[learningPath]}
+        {/* How It Works — Deepening Understanding */}
+        <div className="rounded-xl border border-teal-200/80 bg-teal-50/45 p-4 space-y-2.5">
+          <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-teal-950">
+            <BookOpen className="h-4 w-4 text-teal-700" /> Deep Dive: How It Works &amp; Why It Matters
           </div>
-          <p className="mt-1 text-sm text-indigo-950">
-            <RichText text={lesson.content.pathExamples[learningPath] || lesson.content.pathExamples.build} />
-          </p>
+          <div className="space-y-2 text-sm leading-relaxed text-slate-800">
+            {deepDive.howItWorks.map((para, idx) => (
+              <p key={idx}>
+                <RichText text={para} />
+              </p>
+            ))}
+          </div>
+        </div>
+
+        {/* Key Terminology Glossary */}
+        <div className="space-y-2">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">Key Concepts &amp; Terminology</h3>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {deepDive.keyTerms.map((item) => (
+              <div key={item.term} className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
+                <div className="text-xs font-extrabold text-teal-900">{item.term}</div>
+                <p className="mt-1 text-xs leading-relaxed text-slate-700">{item.meaning}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Common Mistakes vs. Smart Practice */}
+        <div className="space-y-2">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">Common Mistakes &amp; Smart Habits</h3>
+          <div className="space-y-2">
+            {deepDive.commonMistakes.map((item, idx) => (
+              <div key={idx} className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs sm:grid-cols-2">
+                <div className="rounded-lg bg-rose-50/80 px-3 py-2 text-rose-950">
+                  <span className="font-extrabold text-rose-800">Avoid: </span>
+                  <RichText text={item.mistake} />
+                </div>
+                <div className="rounded-lg bg-emerald-50/80 px-3 py-2 text-emerald-950">
+                  <span className="font-extrabold text-emerald-800">Do This Instead: </span>
+                  <RichText text={item.fix} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Personalized Path Example + Real-World Case Study */}
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4">
+            <div className="text-xs font-bold uppercase tracking-wide text-indigo-900">
+              Example for your path: {pathLabelMap[learningPath]}
+            </div>
+            <p className="mt-1.5 text-sm leading-relaxed text-indigo-950">
+              <RichText text={lesson.content.pathExamples[learningPath] || lesson.content.pathExamples.build} />
+            </p>
+          </div>
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
+            <div className="text-xs font-bold uppercase tracking-wide text-amber-900">
+              Real-World Case Study
+            </div>
+            <p className="mt-1.5 text-sm leading-relaxed text-amber-950">
+              <RichText text={deepDive.caseStudy} />
+            </p>
+          </div>
         </div>
       </section>
-      )}
+        );
+      })()}
 
       {/* Interactive Simulation */}
       {showBlock(2) && (
