@@ -410,7 +410,7 @@ export default function App() {
   const handlePrepareFullOffline = useCallback(async () => {
     if (preparingOffline) return;
     setPreparingOffline(true);
-    setOfflineToast('Preparing 100% offline pack (all 51 lessons, 18 scam stories, games & app screens)...');
+    setOfflineToast('Preparing 100% offline pack (all 102 lessons, 18 scam stories, games & app screens)...');
     try {
       await prepareFullOfflinePack(modules, lessons, (_pct, label) => setOfflineToast(label));
       setOfflineReady(true);
@@ -879,6 +879,8 @@ export default function App() {
         onPrepareFullOffline={handlePrepareFullOffline}
         canInstallPwa={Boolean(deferredInstallPrompt)}
         onInstallPwa={handleInstallPwa}
+        onSignOut={handleSignOut}
+        signOutLabel={isGuest ? 'Exit Guest' : 'Sign Out'}
         onNavigateTab={(tab) => {
           setActiveLesson(null);
           if (tab === 'projects') setMode('projects');
@@ -951,7 +953,7 @@ export default function App() {
         {/* Categorized Collapsible Sidebar Navigation */}
         <aside
           aria-label="Primary navigation"
-          className={`no-print hc-surface fixed inset-y-0 left-0 z-40 flex w-68 flex-col border-r border-slate-200 bg-white transition-transform lg:static lg:translate-x-0 ${
+          className={`no-print hc-surface fixed inset-y-0 left-0 z-40 flex w-68 shrink-0 flex-col border-r border-slate-200 bg-white transition-transform lg:sticky lg:top-[46px] lg:h-[calc(100vh-46px)] lg:self-start lg:translate-x-0 ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >

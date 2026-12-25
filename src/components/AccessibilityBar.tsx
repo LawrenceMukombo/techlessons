@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Contrast, BookOpen, Volume2, Wifi, WifiOff, RefreshCw, Type, Moon, Sun, Search, Globe, Download, CheckCircle2, Smartphone } from 'lucide-react';
+import { Contrast, BookOpen, Volume2, Wifi, WifiOff, RefreshCw, Type, Moon, Sun, Search, Globe, Download, CheckCircle2, Smartphone, LogOut } from 'lucide-react';
 import { AFRICAN_VOICES, getPreferredAfricanVoice, setPreferredVoice, stopSpeaking } from '../lib/speech';
 import { LOCALE_PACKS } from '../i18n/translations';
 import type { AppLocale } from '../../shared/types';
@@ -30,6 +30,8 @@ interface Props {
   onPrepareFullOffline?: () => void;
   canInstallPwa?: boolean;
   onInstallPwa?: () => void;
+  onSignOut?: () => void;
+  signOutLabel?: string;
 }
 
 export const AccessibilityBar: React.FC<Props> = ({
@@ -49,6 +51,8 @@ export const AccessibilityBar: React.FC<Props> = ({
   onPrepareFullOffline,
   canInstallPwa = false,
   onInstallPwa,
+  onSignOut,
+  signOutLabel = 'Sign Out',
 }) => {
   const sizes: Array<AccessibilityState['textSize']> = ['sm', 'md', 'lg', 'xl'];
   const [selectedVoice, setSelectedVoice] = useState(getPreferredAfricanVoice());
@@ -57,7 +61,7 @@ export const AccessibilityBar: React.FC<Props> = ({
     <div
       role="region"
       aria-label="Accessibility and connection controls"
-      className="no-print hc-surface flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2 text-xs text-slate-700"
+      className="no-print hc-surface sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-4 py-2 text-xs text-slate-700 backdrop-blur-xs shadow-2xs"
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1 font-semibold text-slate-600">
@@ -182,7 +186,7 @@ export const AccessibilityBar: React.FC<Props> = ({
             type="button"
             disabled={preparingOffline}
             onClick={onPrepareFullOffline}
-            title="Cache all 51 lessons, 18 scam stories, games, and app screens for 100% offline use"
+            title="Cache all 102 lessons, 18 scam stories, games, and app screens for 100% offline use"
             className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 font-bold transition ${
               offlineReady
                 ? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
@@ -222,6 +226,18 @@ export const AccessibilityBar: React.FC<Props> = ({
           >
             <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
             Sync {pendingSyncCount} pending
+          </button>
+        )}
+
+        {onSignOut && (
+          <button
+            type="button"
+            onClick={onSignOut}
+            title="Sign Out / Switch Profile"
+            className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 font-bold text-rose-800 transition hover:border-rose-300 hover:bg-rose-600 hover:text-white"
+          >
+            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{signOutLabel}</span>
           </button>
         )}
       </div>
